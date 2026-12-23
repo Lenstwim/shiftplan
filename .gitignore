@@ -17,3 +17,9 @@ local.properties
 .env
 debug.keystore
 .android-preview/
+
+# Локальные файлы и ключи подписи
+*.jks
+*.keystore
+.idea/
+.aistudio/
