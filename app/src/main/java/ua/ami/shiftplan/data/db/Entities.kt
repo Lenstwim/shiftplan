@@ -55,6 +55,7 @@ data class DayEntryEntity(
     val note: String = "",
     val reminderTimeMinutes: Int? = null,
     val reminderText: String = "",
+    val reminderAsAlarm: Boolean = false,
     val photoFileName: String? = null,
     val overrideHourlyRateCzk: Double? = null,
     val workedHours: Double? = null,

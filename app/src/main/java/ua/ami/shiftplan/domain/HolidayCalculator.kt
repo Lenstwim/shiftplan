@@ -15,10 +15,20 @@ data class HolidayItem(
     val date: LocalDate,
     val nameRes: Int,
     val category: HolidayCategory,
-)
+    val customTitle: String? = null,
+) {
+    fun resolveName(context: android.content.Context): String =
+        customTitle?.takeIf { it.isNotBlank() } ?: context.getString(nameRes)
+}
 
 object HolidayCalculator {
     private val cache = mutableMapOf<Int, Map<LocalDate, List<HolidayItem>>>()
+    @Volatile
+    private var remoteHolidaysByDate: Map<LocalDate, List<HolidayItem>> = emptyMap()
+
+    fun setRemoteHolidays(items: List<HolidayItem>) {
+        remoteHolidaysByDate = items.groupBy { it.date }
+    }
 
     @Synchronized
     fun getAllHolidaysForYear(year: Int): Map<LocalDate, List<HolidayItem>> {
@@ -78,7 +88,9 @@ object HolidayCalculator {
     }
 
     fun getEnabledHolidaysForDate(date: LocalDate, settings: AppSettings): List<HolidayItem> {
-        val all = getAllHolidaysForYear(date.year)[date].orEmpty()
+        val builtIn = getAllHolidaysForYear(date.year)[date].orEmpty()
+        val remote = remoteHolidaysByDate[date].orEmpty()
+        val all = if (remote.isEmpty()) builtIn else builtIn + remote
         return all.filter { item ->
             when (item.category) {
                 HolidayCategory.CZECH -> settings.enableCzechHolidays
@@ -89,7 +101,9 @@ object HolidayCalculator {
     }
 
     fun isPaidHoliday(date: LocalDate, settings: AppSettings): Boolean {
-        val all = getAllHolidaysForYear(date.year)[date].orEmpty()
+        val builtIn = getAllHolidaysForYear(date.year)[date].orEmpty()
+        val remote = remoteHolidaysByDate[date].orEmpty()
+        val all = if (remote.isEmpty()) builtIn else builtIn + remote
         if (all.isEmpty()) return false
         return when (settings.holidayRateScope) {
             HolidayRateScope.CZECH_ONLY -> all.any { it.category == HolidayCategory.CZECH }

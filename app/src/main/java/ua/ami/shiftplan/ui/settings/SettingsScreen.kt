@@ -31,12 +31,15 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CurrencyExchange
+import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -70,14 +73,20 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ua.ami.shiftplan.AppContainer
+import ua.ami.shiftplan.BuildConfig
 import ua.ami.shiftplan.R
+import ua.ami.shiftplan.data.backup.ShifterImportPlan
 import ua.ami.shiftplan.data.prefs.HolidayRateScope
 import ua.ami.shiftplan.data.prefs.RateMode
+import ua.ami.shiftplan.data.update.UpdatePrefsState
 import ua.ami.shiftplan.platform.PdfExporter
+import ua.ami.shiftplan.ui.components.shiftDisplayName
+import ua.ami.shiftplan.ui.update.UpdateSourceConfigDialog
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -110,6 +119,14 @@ fun SettingsScreen(
     var rateEurText by remember { mutableStateOf("") }
     var ratePlnText by remember { mutableStateOf("") }
     var isRefreshingRates by remember { mutableStateOf(false) }
+
+    var isParsingShifter by remember { mutableStateOf(false) }
+    var isApplyingShifter by remember { mutableStateOf(false) }
+    var shifterPlan by remember { mutableStateOf<ShifterImportPlan?>(null) }
+    var shifterError by remember { mutableStateOf<String?>(null) }
+
+    val updatePrefs by container.updateStore.stateFlow.collectAsStateWithLifecycle(initialValue = UpdatePrefsState())
+    var showUpdateSourceDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(
         currentSettings.baseHourlyRateCzk,
@@ -175,6 +192,27 @@ fun SettingsScreen(
                             Toast.LENGTH_SHORT,
                         ).show()
                     }
+            }
+        }
+    }
+
+    val importShifterLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                isParsingShifter = true
+                container.backupManager.prepareShifterImport(
+                    sourceUri = uri,
+                    shiftNameProvider = { shift -> shift.shiftDisplayName(context) },
+                )
+                    .onSuccess { plan ->
+                        shifterPlan = plan
+                    }
+                    .onFailure { err ->
+                        shifterError = shifterErrorMessage(context, err)
+                    }
+                isParsingShifter = false
             }
         }
     }
@@ -646,8 +684,139 @@ fun SettingsScreen(
                         importBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
                     },
                 )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ToolRow(
+                    icon = Icons.Rounded.FileDownload,
+                    label = stringResource(R.string.settings_shifter_import),
+                    onClick = {
+                        importShifterLauncher.launch(
+                            arrayOf(
+                                "application/octet-stream",
+                                "application/x-sqlite3",
+                                "application/vnd.sqlite3",
+                                "*/*",
+                            )
+                        )
+                    },
+                    modifier = Modifier.testTag("settings_import_shifter"),
+                )
+            }
+
+            // 6. Remote delta updates (GitHub Releases)
+            SettingsCard(
+                icon = Icons.Rounded.SystemUpdate,
+                title = stringResource(R.string.settings_updates_section),
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.settings_current_version,
+                        BuildConfig.VERSION_NAME,
+                        BuildConfig.VERSION_CODE,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ToolRow(
+                    icon = Icons.Rounded.SystemUpdate,
+                    label = stringResource(R.string.settings_check_updates),
+                    onClick = {
+                        container.updateManager.checkForUpdates(isManual = true)
+                    },
+                    modifier = Modifier.testTag("settings_check_updates"),
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showUpdateSourceDialog = true }
+                        .padding(horizontal = 4.dp, vertical = 10.dp)
+                        .testTag("settings_update_source"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CloudDownload,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.settings_update_source),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            text = updatePrefs.manifestUrl.ifBlank {
+                                stringResource(R.string.settings_update_source_empty)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
         }
+    }
+
+    if (isParsingShifter) {
+        ShifterProgressDialog(message = stringResource(R.string.shifter_import_parsing))
+    }
+
+    shifterPlan?.let { plan ->
+        ShifterImportDialog(
+            plan = plan,
+            isApplying = isApplyingShifter,
+            onDismiss = {
+                if (!isApplyingShifter) shifterPlan = null
+            },
+            onConfirm = { resolutions ->
+                scope.launch {
+                    isApplyingShifter = true
+                    container.backupManager.applyShifterImport(plan, resolutions)
+                        .onSuccess { result ->
+                            shifterPlan = null
+                            Toast.makeText(
+                                context,
+                                context.getString(
+                                    R.string.shifter_import_done,
+                                    result.addedCount,
+                                    result.updatedCount,
+                                    result.keptCount,
+                                ),
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                        .onFailure { err ->
+                            shifterPlan = null
+                            shifterError = shifterErrorMessage(context, err)
+                        }
+                    isApplyingShifter = false
+                }
+            },
+        )
+    }
+
+    shifterError?.let { msg ->
+        ShifterErrorDialog(
+            message = msg,
+            onDismiss = { shifterError = null },
+        )
+    }
+
+    if (showUpdateSourceDialog) {
+        UpdateSourceConfigDialog(
+            initialUrl = updatePrefs.manifestUrl,
+            onDismiss = { showUpdateSourceDialog = false },
+            onSave = { rawUrl ->
+                scope.launch {
+                    container.updateStore.setManifestUrl(rawUrl)
+                    showUpdateSourceDialog = false
+                }
+            },
+        )
     }
 }
 
@@ -720,9 +889,10 @@ private fun ToolRow(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(52.dp)
             .clickable(onClick = onClick)

@@ -27,6 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.AlarmAdd
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
@@ -136,6 +138,11 @@ fun DayDetailsSheet(
     var reminderEnabled by remember(date) { mutableStateOf(initialEntry?.reminderTimeMinutes != null) }
     var reminderMinutes by remember(date) { mutableIntStateOf(initialEntry?.reminderTimeMinutes ?: (7 * 60)) }
     var reminderText by remember(date) { mutableStateOf(initialEntry?.reminderText.orEmpty()) }
+    var reminderAsAlarm by remember(date) {
+        mutableStateOf(
+            if (initialEntry?.reminderTimeMinutes != null) initialEntry.reminderAsAlarm else true
+        )
+    }
     var photoFileName by remember(date) { mutableStateOf(initialEntry?.photoFileName) }
     var pendingCameraFile by remember { mutableStateOf<File?>(null) }
 
@@ -159,6 +166,7 @@ fun DayDetailsSheet(
         note = note,
         reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
         reminderText = reminderText,
+        reminderAsAlarm = reminderEnabled && reminderAsAlarm,
         photoFileName = photoFileName,
         overrideHourlyRateCzk = effectiveOverrideRate,
         workedHours = parsedWorkedHours,
@@ -267,7 +275,7 @@ fun DayDetailsSheet(
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
-                            text = holidays.joinToString(" · ") { context.getString(it.nameRes) },
+                            text = holidays.joinToString(" · ") { it.resolveName(context) },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                         )
@@ -545,28 +553,102 @@ fun DayDetailsSheet(
             }
 
             if (reminderEnabled) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OutlinedButton(
-                        onClick = { showReminderTimePicker = true },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.height(48.dp),
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Rounded.Schedule, null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(formatTimeMinutes(reminderMinutes))
+                        OutlinedButton(
+                            onClick = { showReminderTimePicker = true },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.height(48.dp),
+                        ) {
+                            Icon(Icons.Rounded.Schedule, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(formatTimeMinutes(reminderMinutes))
+                        }
+                        OutlinedTextField(
+                            value = reminderText,
+                            onValueChange = { reminderText = it },
+                            label = { Text(stringResource(R.string.day_reminder_text)) },
+                            placeholder = { Text(stringResource(R.string.day_reminder_text_hint)) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("day_reminder_text_input"),
+                        )
                     }
-                    OutlinedTextField(
-                        value = reminderText,
-                        onValueChange = { reminderText = it },
-                        label = { Text(stringResource(R.string.day_reminder_text)) },
-                        singleLine = true,
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Alarm,
+                                contentDescription = null,
+                                tint = BrandPrimary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.day_reminder_as_alarm),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color(0xFF1F2937),
+                            )
+                        }
+                        Switch(
+                            checked = reminderAsAlarm,
+                            onCheckedChange = { reminderAsAlarm = it },
+                            modifier = Modifier.testTag("day_reminder_alarm_switch"),
+                        )
+                    }
+
+                    val isFutureBeyondTomorrow = date.isAfter(LocalDate.now().plusDays(1))
+                    OutlinedButton(
+                        onClick = {
+                            val label = reminderText.trim().ifBlank {
+                                val fallback = selectedShift?.shiftDisplayName(context) ?: date.toString()
+                                context.getString(R.string.day_reminder_default_text, fallback)
+                            }
+                            val opened = ReminderScheduler.openSystemAlarmClock(
+                                context = context,
+                                timeMinutes = reminderMinutes,
+                                message = label,
+                            )
+                            Toast.makeText(
+                                context,
+                                if (opened) R.string.day_reminder_system_alarm_opened
+                                else R.string.day_reminder_system_alarm_missing,
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        },
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f),
-                    )
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("day_add_system_alarm_button"),
+                    ) {
+                        Icon(Icons.Rounded.AlarmAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.day_reminder_add_system_alarm))
+                    }
+
+                    if (isFutureBeyondTomorrow) {
+                        Text(
+                            text = stringResource(R.string.day_reminder_future_alarm_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF6B7280),
+                        )
+                    }
                 }
             }
 
@@ -649,6 +731,7 @@ fun DayDetailsSheet(
                         note = note.trim(),
                         reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                         reminderText = effectiveReminderText,
+                        reminderAsAlarm = reminderEnabled && reminderAsAlarm,
                         photoFileName = photoFileName,
                         overrideHourlyRateCzk = finalOverrideForDay,
                         workedHours = parsedWorkedHours,
@@ -665,9 +748,15 @@ fun DayDetailsSheet(
                             dateEpochDay = date.toEpochDay(),
                             timeMinutes = reminderMinutes,
                             text = effectiveReminderText,
+                            asAlarm = reminderAsAlarm,
                         )
-                        if (res == ReminderScheduleResult.INEXACT_FALLBACK) {
-                            Toast.makeText(context, R.string.day_reminder_exact_fallback, Toast.LENGTH_SHORT).show()
+                        when {
+                            res == ReminderScheduleResult.INEXACT_FALLBACK -> {
+                                Toast.makeText(context, R.string.day_reminder_exact_fallback, Toast.LENGTH_SHORT).show()
+                            }
+                            res == ReminderScheduleResult.EXACT && reminderAsAlarm -> {
+                                Toast.makeText(context, R.string.day_reminder_alarm_scheduled, Toast.LENGTH_SHORT).show()
+                            }
                         }
                     } else {
                         ReminderScheduler.cancelReminder(context, date.toEpochDay())

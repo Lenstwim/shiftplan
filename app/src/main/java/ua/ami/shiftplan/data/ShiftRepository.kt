@@ -132,6 +132,20 @@ class ShiftRepository(private val db: AppDatabase) {
         }
     }
 
+    /**
+     * Merges resolved Shifter import items inside a single transaction while preserving
+     * existing bonuses, reminders, photos, and hourly rate overrides.
+     */
+    suspend fun mergeShifterEntries(entriesToUpsert: List<DayEntryEntity>) {
+        if (entriesToUpsert.isEmpty()) return
+        db.withTransaction {
+            val nonEmpty = entriesToUpsert.filterNot { it.isEmpty }
+            if (nonEmpty.isNotEmpty()) {
+                dayDao.upsertAll(nonEmpty)
+            }
+        }
+    }
+
     suspend fun saveMonthlyBonus(yearMonth: YearMonth, amountCzk: Double, note: String) {
         val key = yearMonth.toString()
         if (amountCzk == 0.0 && note.isBlank()) {
