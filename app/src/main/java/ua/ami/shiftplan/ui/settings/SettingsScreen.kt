@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.TableView
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -84,8 +85,10 @@ import ua.ami.shiftplan.data.backup.ShifterImportPlan
 import ua.ami.shiftplan.data.prefs.HolidayRateScope
 import ua.ami.shiftplan.data.prefs.RateMode
 import ua.ami.shiftplan.data.update.UpdateTrust
+import ua.ami.shiftplan.platform.CsvExporter
 import ua.ami.shiftplan.platform.PdfExporter
 import ua.ami.shiftplan.ui.components.shiftDisplayName
+import ua.ami.shiftplan.widget.ShiftPlanWidgetProvider
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -660,6 +663,42 @@ fun SettingsScreen(
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 ToolRow(
+                    icon = Icons.Rounded.TableView,
+                    label = stringResource(R.string.extras_export_csv),
+                    onClick = {
+                        scope.launch {
+                            runCatching {
+                                val start = displayedMonth.atDay(1)
+                                val end = displayedMonth.atEndOfMonth()
+                                val entries = container.repository.getEntriesInRange(start, end)
+                                val shifts = container.repository.getShiftTypes()
+                                val bonuses = container.repository.getAllMonthlyBonuses()
+                                val extras = container.extrasStore.getState()
+                                val file = CsvExporter.exportPeriodCsv(
+                                    context = context,
+                                    start = start,
+                                    end = end,
+                                    entries = entries,
+                                    shifts = shifts,
+                                    monthlyBonuses = bonuses,
+                                    settings = currentSettings,
+                                    deductionRules = extras.deductions,
+                                    locale = Locale.getDefault(),
+                                )
+                                CsvExporter.shareCsv(context, file)
+                            }.onFailure { err ->
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.csv_export_error, err.message ?: ""),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        }
+                    },
+                    modifier = Modifier.testTag("settings_export_csv"),
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ToolRow(
                     icon = Icons.Rounded.CalendarMonth,
                     label = stringResource(R.string.settings_google_calendar),
                     onClick = onOpenCalendarSync,
@@ -697,6 +736,12 @@ fun SettingsScreen(
                     modifier = Modifier.testTag("settings_import_shifter"),
                 )
             }
+
+            // 5b. Smart auto-alarms by shift type
+            AutoAlarmSettingsCard(container = container)
+
+            // 5c. Extra deductions, monthly hours norm & vacation allowance
+            DeductionsAndNormsCard(container = container)
 
             // 6. Remote delta updates (GitHub Releases)
             SettingsCard(

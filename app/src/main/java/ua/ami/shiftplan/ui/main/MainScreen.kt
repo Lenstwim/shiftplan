@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
@@ -59,10 +61,15 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ua.ami.shiftplan.AppContainer
+import ua.ami.shiftplan.MainActivity
 import ua.ami.shiftplan.R
+import ua.ami.shiftplan.data.prefs.ExtrasState
 import ua.ami.shiftplan.data.update.UpdateUiState
+import ua.ami.shiftplan.platform.AutoAlarmScheduler
+import ua.ami.shiftplan.platform.CsvExporter
 import ua.ami.shiftplan.platform.PdfExporter
 import ua.ami.shiftplan.ui.day.DayDetailsSheet
+import ua.ami.shiftplan.widget.ShiftPlanWidgetProvider
 import ua.ami.shiftplan.ui.month.MonthTab
 import ua.ami.shiftplan.ui.month.MonthViewModel
 import ua.ami.shiftplan.ui.overview.OverviewScreen
@@ -101,6 +108,9 @@ fun MainScreen(container: AppContainer) {
     val statsState by statsViewModel.uiState.collectAsStateWithLifecycle()
     val updateUiState by container.updateManager.uiState.collectAsStateWithLifecycle()
     val contentNotice by container.updateManager.contentNotice.collectAsStateWithLifecycle()
+    val announcementBanner by container.updateManager.announcementBanner.collectAsStateWithLifecycle()
+    val extrasState by container.extrasStore.stateFlow.collectAsStateWithLifecycle(initialValue = ExtrasState())
+    val pendingShortcut by container.pendingShortcutAction.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var currentTab by remember { mutableStateOf(MainTab.MONTH) }
@@ -113,6 +123,36 @@ fun MainScreen(container: AppContainer) {
     LaunchedEffect(Unit) {
         container.updateManager.cleanupOldUpdates()
         container.updateManager.checkForUpdates(isManual = false)
+    }
+
+    LaunchedEffect(statsState.allEntries, extrasState.autoAlarmEnabled, extrasState.autoAlarmRules) {
+        if (statsState.allEntries.isNotEmpty()) {
+            ShiftPlanWidgetProvider.requestUpdate(context)
+            AutoAlarmScheduler.rescheduleAll(context, container)
+        }
+    }
+
+    LaunchedEffect(pendingShortcut) {
+        val action = pendingShortcut ?: return@LaunchedEffect
+        when (action) {
+            MainActivity.ACTION_SHORTCUT_TODAY -> {
+                showSettings = false
+                currentTab = MainTab.MONTH
+                displayedMonth = YearMonth.now()
+                selectedDayForDetails = LocalDate.now()
+            }
+            MainActivity.ACTION_SHORTCUT_ADD_SHIFT -> {
+                showSettings = false
+                currentTab = MainTab.MONTH
+                displayedMonth = YearMonth.now()
+                selectedDayForDetails = LocalDate.now()
+            }
+            MainActivity.ACTION_SHORTCUT_STATS -> {
+                showSettings = false
+                currentTab = MainTab.STATS
+            }
+        }
+        container.pendingShortcutAction.value = null
     }
 
     LaunchedEffect(contentNotice) {
@@ -163,6 +203,36 @@ fun MainScreen(container: AppContainer) {
                 Toast.makeText(
                     context,
                     context.getString(R.string.pdf_export_error, err.message ?: ""),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
+
+    fun exportPeriodCsv(start: LocalDate, end: LocalDate) {
+        scope.launch {
+            runCatching {
+                val entries = container.repository.getEntriesInRange(start, end)
+                val shifts = container.repository.getShiftTypes()
+                val bonuses = container.repository.getAllMonthlyBonuses()
+                val settings = container.settingsStore.getSettings()
+                val extras = container.extrasStore.getState()
+                val file = CsvExporter.exportPeriodCsv(
+                    context = context,
+                    start = start,
+                    end = end,
+                    entries = entries,
+                    shifts = shifts,
+                    monthlyBonuses = bonuses,
+                    settings = settings,
+                    deductionRules = extras.deductions,
+                    locale = Locale.getDefault(),
+                )
+                CsvExporter.shareCsv(context, file)
+            }.onFailure { err ->
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.csv_export_error, err.message ?: ""),
                     Toast.LENGTH_SHORT,
                 ).show()
             }
@@ -301,6 +371,51 @@ fun MainScreen(container: AppContainer) {
                     .fillMaxSize()
                     .padding(innerPadding),
             ) {
+                val banner = announcementBanner?.takeIf {
+                    it.isNotBlank() && it != extrasState.dismissedAnnouncement
+                }
+                if (banner != null) {
+                    Surface(
+                        color = BrandPrimary.copy(alpha = 0.12f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("remote_announcement_banner"),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Campaign,
+                                contentDescription = null,
+                                tint = BrandPrimary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = banner,
+                                fontSize = 12.5.sp,
+                                color = Color(0xFF1F2937),
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = {
+                                    scope.launch { container.extrasStore.dismissAnnouncement(banner) }
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = stringResource(R.string.action_close),
+                                    tint = Color(0xFF4B5563),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
                 when (currentTab) {
                     MainTab.MONTH -> MonthTab(
                         viewModel = monthViewModel,
@@ -309,7 +424,11 @@ fun MainScreen(container: AppContainer) {
                         onDayClick = { selectedDayForDetails = it },
                         onOpenCalendarSync = { showCalendarSync = true },
                     )
-                    MainTab.STATS -> StatsScreen(viewModel = statsViewModel)
+                    MainTab.STATS -> StatsScreen(
+                        viewModel = statsViewModel,
+                        extrasStore = container.extrasStore,
+                        onExportCsv = { start, end -> exportPeriodCsv(start, end) },
+                    )
                     MainTab.OVERVIEW -> OverviewScreen(
                         shifts = monthState.shifts,
                         entries = statsState.allEntries,
@@ -337,6 +456,10 @@ fun MainScreen(container: AppContainer) {
                 showMenuDialog = false
                 exportCurrentMonthPdf()
             },
+            onExportCsv = {
+                showMenuDialog = false
+                exportPeriodCsv(displayedMonth.atDay(1), displayedMonth.atEndOfMonth())
+            },
             onOpenBackup = {
                 showMenuDialog = false
                 showSettings = true
@@ -362,6 +485,8 @@ fun MainScreen(container: AppContainer) {
                         container.settingsStore.update { it.copy(baseHourlyRateCzk = carriedOverBaseRate) }
                     }
                     container.repository.upsertEntry(updated)
+                    AutoAlarmScheduler.rescheduleAll(context, container)
+                    ShiftPlanWidgetProvider.requestUpdate(context)
                     selectedDayForDetails = null
                 }
             },
@@ -421,6 +546,7 @@ private fun ShifterMenuDialog(
     onDismiss: () -> Unit,
     onOpenSettings: () -> Unit,
     onExportPdf: () -> Unit,
+    onExportCsv: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenCalendarSync: () -> Unit,
 ) {
@@ -466,6 +592,11 @@ private fun ShifterMenuDialog(
                         label = stringResource(R.string.menu_pdf_export).uppercase(locale),
                         onClick = onExportPdf,
                         testTag = "menu_pdf_button",
+                    )
+                    MenuPillButton(
+                        label = stringResource(R.string.extras_export_csv).uppercase(locale),
+                        onClick = onExportCsv,
+                        testTag = "menu_csv_button",
                     )
                     MenuPillButton(
                         label = stringResource(R.string.menu_backup_zip).uppercase(locale),

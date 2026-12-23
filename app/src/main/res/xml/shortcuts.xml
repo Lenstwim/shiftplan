@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_today"
+        android:shortcutId="shortcut_today"
+        android:shortcutLongLabel="@string/shortcut_today_long"
+        android:shortcutShortLabel="@string/shortcut_today_short">
+        <intent
+            android:action="ua.ami.shiftplan.SHORTCUT_TODAY"
+            android:targetClass="ua.ami.shiftplan.MainActivity"
+            android:targetPackage="ua.ami.shiftplan" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_add"
+        android:shortcutId="shortcut_add_shift"
+        android:shortcutLongLabel="@string/shortcut_add_shift_long"
+        android:shortcutShortLabel="@string/shortcut_add_shift_short">
+        <intent
+            android:action="ua.ami.shiftplan.SHORTCUT_ADD_SHIFT"
+            android:targetClass="ua.ami.shiftplan.MainActivity"
+            android:targetPackage="ua.ami.shiftplan" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_sort_by_size"
+        android:shortcutId="shortcut_stats"
+        android:shortcutLongLabel="@string/shortcut_stats_long"
+        android:shortcutShortLabel="@string/shortcut_stats_short">
+        <intent
+            android:action="ua.ami.shiftplan.SHORTCUT_STATS"
+            android:targetClass="ua.ami.shiftplan.MainActivity"
+            android:targetPackage="ua.ami.shiftplan" />
+    </shortcut>
+</shortcuts>

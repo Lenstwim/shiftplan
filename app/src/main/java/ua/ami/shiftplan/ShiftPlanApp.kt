@@ -1,28 +1,34 @@
 package ua.ami.shiftplan
 
 import android.app.Application
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import ua.ami.shiftplan.data.ShiftRepository
 import ua.ami.shiftplan.data.backup.BackupManager
 import ua.ami.shiftplan.data.db.AppDatabase
+import ua.ami.shiftplan.data.prefs.ExtrasStore
 import ua.ami.shiftplan.data.prefs.SettingsStore
 import ua.ami.shiftplan.data.update.UpdateManager
 import ua.ami.shiftplan.data.update.UpdateStore
 import ua.ami.shiftplan.domain.CurrencyRepository
+import ua.ami.shiftplan.platform.AutoAlarmScheduler
 import ua.ami.shiftplan.platform.ReminderScheduler
 import ua.ami.shiftplan.platform.UpdateNotifier
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
+import ua.ami.shiftplan.widget.ShiftPlanWidgetProvider
 
 class AppContainer(context: Application) {
     val database: AppDatabase = AppDatabase.create(context)
     val repository: ShiftRepository = ShiftRepository(database)
     val settingsStore: SettingsStore = SettingsStore(context)
+    val extrasStore: ExtrasStore = ExtrasStore(context)
     val currencyRepository: CurrencyRepository = CurrencyRepository(settingsStore)
     val backupManager: BackupManager = BackupManager(context, repository, settingsStore)
     val updateStore: UpdateStore = UpdateStore(context)
     val updateManager: UpdateManager = UpdateManager(context, updateStore, settingsStore, backupManager)
+    val pendingShortcutAction = MutableStateFlow<String?>(null)
 }
 
 class ShiftPlanApp : Application() {
@@ -39,6 +45,8 @@ class ShiftPlanApp : Application() {
             AppDatabase.seedDefaultsIfNeeded(container.database)
             container.updateManager.runPostUpdateSafetyCheck(container.database)
             container.updateManager.loadCachedContent()
+            AutoAlarmScheduler.rescheduleAll(this@ShiftPlanApp, container)
+            ShiftPlanWidgetProvider.requestUpdate(this@ShiftPlanApp)
         }
     }
 }

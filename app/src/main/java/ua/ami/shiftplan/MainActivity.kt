@@ -33,7 +33,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        handleUpdateIntent(intent, container)
+        handleIncomingIntent(intent, container)
 
         setContent {
             ShiftPlanTheme {
@@ -46,11 +46,18 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val container = (application as ShiftPlanApp).container
-        handleUpdateIntent(intent, container)
+        handleIncomingIntent(intent, container)
     }
 
-    private fun handleUpdateIntent(intent: Intent?, container: AppContainer) {
+    private fun handleIncomingIntent(intent: Intent?, container: AppContainer) {
         if (intent == null) return
+        when (intent.action) {
+            ACTION_SHORTCUT_TODAY, ACTION_SHORTCUT_ADD_SHIFT, ACTION_SHORTCUT_STATS -> {
+                container.pendingShortcutAction.value = intent.action
+                intent.action = Intent.ACTION_MAIN
+                return
+            }
+        }
         if (!intent.getBooleanExtra(UpdateNotifier.EXTRA_OPEN_UPDATE_DIALOG, false)) return
         // Consume extra so rotating the screen does not re-trigger the popup
         intent.removeExtra(UpdateNotifier.EXTRA_OPEN_UPDATE_DIALOG)
@@ -82,5 +89,11 @@ class MainActivity : AppCompatActivity() {
         } else {
             container.updateManager.checkForUpdates(isManual = true)
         }
+    }
+
+    companion object {
+        const val ACTION_SHORTCUT_TODAY = "ua.ami.shiftplan.SHORTCUT_TODAY"
+        const val ACTION_SHORTCUT_ADD_SHIFT = "ua.ami.shiftplan.SHORTCUT_ADD_SHIFT"
+        const val ACTION_SHORTCUT_STATS = "ua.ami.shiftplan.SHORTCUT_STATS"
     }
 }

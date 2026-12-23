@@ -52,13 +52,16 @@ class UpdateManager(
     private val _contentNotice = MutableStateFlow<String?>(null)
     val contentNotice: StateFlow<String?> = _contentNotice.asStateFlow()
 
+    private val _announcementBanner = MutableStateFlow<String?>(null)
+    val announcementBanner: StateFlow<String?> = _announcementBanner.asStateFlow()
+
     private var activeJob: Job? = null
 
     private val updatesDir: File
         get() = File(context.cacheDir, "updates").apply { mkdirs() }
 
     /**
-     * Loads previously cached content.json so remote holidays work offline on every launch.
+     * Loads previously cached content.json so remote holidays and announcements work offline on every launch.
      */
     suspend fun loadCachedContent() = withContext(Dispatchers.IO) {
         val state = updateStore.getState()
@@ -66,6 +69,7 @@ class UpdateManager(
             runCatching {
                 val payload = json.decodeFromString<RemoteContentPayload>(state.cachedContentJson)
                 applyRemoteHolidays(payload)
+                _announcementBanner.value = payload.localizedAnnouncement(Locale.getDefault().language)
             }
         }
     }
@@ -569,9 +573,9 @@ class UpdateManager(
             updateStore.saveContentCache(payload.version, contentJson)
             applyRemoteHolidays(payload)
             applyRemoteDefaultRates(payload)
-            val notice = payload.localizedAnnouncement(Locale.getDefault().language)
-                ?: context.getString(R.string.update_content_updated)
-            _contentNotice.value = notice
+            val announcement = payload.localizedAnnouncement(Locale.getDefault().language)
+            _announcementBanner.value = announcement
+            _contentNotice.value = announcement ?: context.getString(R.string.update_content_updated)
         }
     }
 

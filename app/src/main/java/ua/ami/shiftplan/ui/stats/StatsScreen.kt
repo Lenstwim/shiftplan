@@ -47,11 +47,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -61,7 +63,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import ua.ami.shiftplan.R
+import ua.ami.shiftplan.data.prefs.ExtrasState
+import ua.ami.shiftplan.data.prefs.ExtrasStore
+import ua.ami.shiftplan.domain.ExtrasCalculator
 import ua.ami.shiftplan.ui.components.CurrencyBadgesRow
 import ua.ami.shiftplan.ui.components.contrastTextColor
 import ua.ami.shiftplan.ui.components.formatHours
@@ -70,7 +76,9 @@ import ua.ami.shiftplan.ui.components.formatTimeMinutes
 import ua.ami.shiftplan.ui.components.localizedName
 import ua.ami.shiftplan.ui.theme.BrandPrimary
 import ua.ami.shiftplan.ui.theme.HeaderSlate
+import ua.ami.shiftplan.widget.ShiftPlanWidgetProvider
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -80,8 +88,14 @@ import java.util.Locale
 @Composable
 fun StatsScreen(
     viewModel: StatsViewModel,
+    extrasStore: ExtrasStore? = null,
+    onExportCsv: ((LocalDate, LocalDate) -> Unit)? = null,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val extrasState by (extrasStore?.stateFlow)?.collectAsStateWithLifecycle(initialValue = ExtrasState())
+        ?: remember { mutableStateOf(ExtrasState()) }
     var showDateRangeDialog by remember { mutableStateOf(false) }
 
     var bonusInput by remember { mutableStateOf("") }
@@ -433,6 +447,16 @@ fun StatsScreen(
                     .padding(horizontal = 12.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                val deductions = remember(summary, extrasState.deductions) {
+                    ExtrasCalculator.calculateDeductions(
+                        grossTotalCzk = summary.grossTotalCzk,
+                        netAfterTaxCzk = summary.netCzk,
+                        rules = extrasState.deductions,
+                        monthMultiplier = maxOf(1, summary.workedMonthsCount),
+                    )
+                }
+                val finalNetCzk = deductions.finalNetCzk
+
                 // Hero Net Take-Home Card in ShiftPlan Teal
                 Card(
                     colors = CardDefaults.cardColors(containerColor = BrandPrimary),
@@ -449,12 +473,36 @@ fun StatsScreen(
                             color = Color.White.copy(alpha = 0.88f),
                         )
                         Text(
-                            text = "${formatMoney(summary.netCzk)} CZK",
+                            text = "${formatMoney(finalNetCzk)} CZK",
                             style = MaterialTheme.typography.displaySmall,
                             color = Color.White,
                         )
-                        CurrencyBadgesRow(amountCzk = summary.netCzk, settings = state.settings)
+                        CurrencyBadgesRow(amountCzk = finalNetCzk, settings = state.settings)
                     }
+                }
+
+                // Hours Norm card (MONTH mode) & Vacation balance card
+                if (state.mode == StatsPeriodMode.MONTH && extrasState.vacationConfig.monthlyNormHours > 0.0) {
+                    val normStats = remember(summary.totalHours, extrasState.vacationConfig.monthlyNormHours) {
+                        ExtrasCalculator.calculateHoursNorm(
+                            workedHours = summary.totalHours,
+                            normHours = extrasState.vacationConfig.monthlyNormHours,
+                        )
+                    }
+                    HoursNormCard(stats = normStats)
+                }
+
+                if (state.mode == StatsPeriodMode.MONTH || state.mode == StatsPeriodMode.YEAR) {
+                    val vacYear = if (state.mode == StatsPeriodMode.YEAR) state.startDate.year else state.anchorMonth.year
+                    val vacStats = remember(vacYear, state.allEntries, state.shifts, extrasState.vacationConfig) {
+                        ExtrasCalculator.calculateVacationStats(
+                            year = vacYear,
+                            entries = state.allEntries,
+                            shifts = state.shifts,
+                            config = extrasState.vacationConfig,
+                        )
+                    }
+                    VacationBalanceCard(year = vacYear, stats = vacStats)
                 }
 
                 // Detailed salary breakdown card
@@ -500,6 +548,7 @@ fun StatsScreen(
                             value = "-${formatMoney(summary.taxCzk)} CZK",
                             valueColor = MaterialTheme.colorScheme.error,
                         )
+                        DeductionsSummaryBlock(deductions = deductions)
                     }
                 }
 
@@ -539,6 +588,7 @@ fun StatsScreen(
                                 onClick = {
                                     val amt = bonusInput.replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
                                     viewModel.saveMonthlyBonus(state.anchorMonth, amt, bonusNoteInput.trim())
+                                    ShiftPlanWidgetProvider.requestUpdate(context)
                                 },
                                 modifier = Modifier
                                     .align(Alignment.End)
@@ -548,6 +598,26 @@ fun StatsScreen(
                             }
                         }
                     }
+
+                    if (extrasStore != null) {
+                        PayslipReconciliationCard(
+                            yearMonth = state.anchorMonth,
+                            expectedNetCzk = finalNetCzk,
+                            existingRecord = extrasState.payslips[state.anchorMonth.toString()],
+                            allPayslips = extrasState.payslips,
+                            onSave = { rec ->
+                                scope.launch {
+                                    extrasStore.savePayslip(rec)
+                                }
+                            },
+                        )
+                    }
+                }
+
+                if (onExportCsv != null) {
+                    ExportCsvButton(
+                        onClick = { onExportCsv(state.startDate, state.endDate) },
+                    )
                 }
             }
         }
