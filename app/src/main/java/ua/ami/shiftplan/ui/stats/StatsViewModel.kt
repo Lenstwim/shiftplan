@@ -11,10 +11,13 @@ import ua.ami.shiftplan.data.prefs.AppSettings
 import ua.ami.shiftplan.data.prefs.SettingsStore
 import ua.ami.shiftplan.domain.PeriodSalarySummary
 import ua.ami.shiftplan.domain.SalaryCalculator
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -100,11 +103,14 @@ class StatsViewModel(
             shifts = shifts,
             monthlyBonuses = bonuses,
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = StatsUiState(),
-    )
+    }
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = StatsUiState(),
+        )
 
     fun setMode(mode: StatsPeriodMode) {
         _selection.value = _selection.value.copy(mode = mode)

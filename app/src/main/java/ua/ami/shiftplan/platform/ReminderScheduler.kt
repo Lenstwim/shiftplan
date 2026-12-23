@@ -394,6 +394,7 @@ class BootReceiver : BroadcastReceiver() {
         }
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                UpdateNotifier.scheduleDailyCheck(context)
                 val reminders = app.container.repository.getFutureReminders(LocalDate.now())
                 reminders.forEach { entry ->
                     val mins = entry.reminderTimeMinutes ?: return@forEach

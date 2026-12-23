@@ -52,8 +52,21 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 DB_NAME,
             )
+                .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
+        }
+
+        /**
+         * Non-destructive SQLite integrity probe executed after app upgrades.
+         * Never deletes or modifies user calendar entries.
+         */
+        fun verifyIntegrity(db: AppDatabase): Boolean {
+            return runCatching {
+                db.openHelper.readableDatabase.query("PRAGMA integrity_check").use { cursor ->
+                    cursor.moveToFirst() && cursor.getString(0).equals("ok", ignoreCase = true)
+                }
+            }.getOrDefault(false)
         }
 
         private val LEGACY_KEYS_TO_REMOVE = setOf("morning", "afternoon", "night", "birthday", "holiday")
@@ -65,6 +78,17 @@ abstract class AppDatabase : RoomDatabase() {
          */
         suspend fun seedDefaultsIfNeeded(db: AppDatabase) {
             seedMutex.withLock {
+                val quickCheck = db.shiftTypeDao().getAll()
+                val alreadyClean = quickCheck.size >= REQUIRED_DEFAULT_KEYS.size &&
+                    quickCheck.none { it.customName.isBlank() && it.nameKey in LEGACY_KEYS_TO_REMOVE } &&
+                    quickCheck.filter { it.customName.isBlank() && it.nameKey in REQUIRED_DEFAULT_KEYS }
+                        .let { defaults ->
+                            defaults.mapNotNull { it.nameKey }.toSet() == REQUIRED_DEFAULT_KEYS &&
+                                defaults.size == REQUIRED_DEFAULT_KEYS.size &&
+                                defaults.none { it.isPaid || it.startMinutes != 0 || it.endMinutes != 0 || it.breakMinutes != 0 }
+                        }
+                if (alreadyClean) return@withLock
+
                 db.withTransaction {
                     val existing = db.shiftTypeDao().getAll()
                     if (existing.isEmpty()) {

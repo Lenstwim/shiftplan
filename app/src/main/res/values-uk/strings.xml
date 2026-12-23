@@ -394,4 +394,22 @@
     <string name="update_source_dialog_hint">Вставте адресу публічного репозиторію (напр. user/shiftplan) або пряме HTTPS-посилання на update-manifest.json.</string>
     <string name="update_source_input_label">Репозиторій або URL маніфесту</string>
     <string name="update_content_updated">Оновлено довідники (свята та курси)</string>
+    <string name="update_error_signature">Підпис APK не збігається зі встановленим застосунком. Встановлення скасовано, щоб не втратити дані календаря.</string>
+    <string name="update_error_downgrade">Цей APK старіший за встановлену версію. Відкат заблоковано, щоб зберегти календар.</string>
+    <string name="update_backup_created">Перед оновленням збережено резервну копію календаря.</string>
+    <string name="update_integrity_warning">Виявлено помилку бази календаря після оновлення. Дані не видалено — відновіть резервну копію в Налаштуваннях.</string>
+    <string name="update_channel_name">Оновлення застосунку</string>
+    <string name="update_channel_desc">Сповіщення про нові версії ShiftPlan</string>
+    <string name="update_notification_title">Доступне оновлення ShiftPlan %1$s</string>
+    <string name="update_notification_body_patch">Натисніть, щоб оновитися патчем (%1$s замість %2$s). Усі дані збережуться.</string>
+    <string name="update_notification_body_full">Натисніть, щоб переглянути зміни та оновитися (%1$s).</string>
+    <string name="update_preview_badge">ТЕСТ</string>
+    <string name="update_preview_clicked">Це тестовий перегляд вікна оновлення — реальні файли не завантажувались.</string>
+    <string name="settings_update_source_locked_title">Офіційний канал (захищено)</string>
+    <string name="settings_update_security_active">Закріплено за %1$s • підпис ECDSA активний</string>
+    <string name="settings_update_security_pending_key">Закріплено за %1$s • очікується ключ підпису</string>
+    <string name="update_error_untrusted_sig">Недійсний цифровий підпис оновлення. Можлива підміна файлу — встановлення заблоковано.</string>
+    <string name="update_error_key_not_set">У цій збірці ще не задано публічний ключ автора. Непідписані оновлення заблоковано.</string>
+    <string name="update_error_rollback">Виявлено спробу відкату версії маніфесту або довідників. Оновлення заблоковано для безпеки.</string>
+    <string name="update_error_host_blocked">Адресу завантаження заблоковано: дозволені лише офіційні релізи Lenstwim/shiftplan на GitHub.</string>
 </resources>

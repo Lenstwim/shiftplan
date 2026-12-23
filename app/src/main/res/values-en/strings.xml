@@ -394,4 +394,22 @@
     <string name="update_source_dialog_hint">Enter a public repository (e.g. user/shiftplan) or a direct HTTPS link to update-manifest.json.</string>
     <string name="update_source_input_label">Repository or manifest URL</string>
     <string name="update_content_updated">Reference data updated (holidays &amp; rates)</string>
+    <string name="update_error_signature">APK signature does not match the installed app. Update cancelled to protect your calendar data.</string>
+    <string name="update_error_downgrade">This APK is older than the installed version. Downgrade blocked to protect your calendar.</string>
+    <string name="update_backup_created">A safety backup of your calendar was saved before updating.</string>
+    <string name="update_integrity_warning">A calendar database issue was detected after updating. Nothing was deleted — restore a backup in Settings.</string>
+    <string name="update_channel_name">App updates</string>
+    <string name="update_channel_desc">Notifications when a new ShiftPlan version is ready</string>
+    <string name="update_notification_title">ShiftPlan %1$s update available</string>
+    <string name="update_notification_body_patch">Tap to update with a small patch (%1$s instead of %2$s). All data is preserved.</string>
+    <string name="update_notification_body_full">Tap to see what is new and update (%1$s).</string>
+    <string name="update_preview_badge">TEST</string>
+    <string name="update_preview_clicked">This is a test preview of the update popup — no real files were downloaded.</string>
+    <string name="settings_update_source_locked_title">Official channel (locked)</string>
+    <string name="settings_update_security_active">Pinned to %1$s • ECDSA signature active</string>
+    <string name="settings_update_security_pending_key">Pinned to %1$s • waiting for signing key</string>
+    <string name="update_error_untrusted_sig">Invalid update signature. Possible file tampering — installation blocked.</string>
+    <string name="update_error_key_not_set">This build does not have the author public key yet. Unsigned updates are blocked.</string>
+    <string name="update_error_rollback">Manifest or data rollback attempt detected. Update blocked for security.</string>
+    <string name="update_error_host_blocked">Download host blocked: only official Lenstwim/shiftplan GitHub Releases are allowed.</string>
 </resources>

@@ -9,6 +9,7 @@ import ua.ami.shiftplan.data.update.UpdateManager
 import ua.ami.shiftplan.data.update.UpdateStore
 import ua.ami.shiftplan.domain.CurrencyRepository
 import ua.ami.shiftplan.platform.ReminderScheduler
+import ua.ami.shiftplan.platform.UpdateNotifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -21,7 +22,7 @@ class AppContainer(context: Application) {
     val currencyRepository: CurrencyRepository = CurrencyRepository(settingsStore)
     val backupManager: BackupManager = BackupManager(context, repository, settingsStore)
     val updateStore: UpdateStore = UpdateStore(context)
-    val updateManager: UpdateManager = UpdateManager(context, updateStore, settingsStore)
+    val updateManager: UpdateManager = UpdateManager(context, updateStore, settingsStore, backupManager)
 }
 
 class ShiftPlanApp : Application() {
@@ -32,8 +33,11 @@ class ShiftPlanApp : Application() {
         super.onCreate()
         container = AppContainer(this)
         ReminderScheduler.ensureChannel(this)
+        UpdateNotifier.ensureChannel(this)
+        UpdateNotifier.scheduleDailyCheck(this)
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             AppDatabase.seedDefaultsIfNeeded(container.database)
+            container.updateManager.runPostUpdateSafetyCheck(container.database)
             container.updateManager.loadCachedContent()
         }
     }

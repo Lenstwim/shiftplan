@@ -60,7 +60,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ua.ami.shiftplan.AppContainer
 import ua.ami.shiftplan.R
-import ua.ami.shiftplan.data.update.UpdatePrefsState
 import ua.ami.shiftplan.data.update.UpdateUiState
 import ua.ami.shiftplan.platform.PdfExporter
 import ua.ami.shiftplan.ui.day.DayDetailsSheet
@@ -75,7 +74,6 @@ import ua.ami.shiftplan.ui.theme.BrandPrimary
 import ua.ami.shiftplan.ui.theme.BrandTertiary
 import ua.ami.shiftplan.ui.theme.HeaderSlate
 import ua.ami.shiftplan.ui.update.UpdateHostDialog
-import ua.ami.shiftplan.ui.update.UpdateSourceConfigDialog
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -102,7 +100,6 @@ fun MainScreen(container: AppContainer) {
     val monthState by monthViewModel.dataState.collectAsStateWithLifecycle()
     val statsState by statsViewModel.uiState.collectAsStateWithLifecycle()
     val updateUiState by container.updateManager.uiState.collectAsStateWithLifecycle()
-    val updatePrefs by container.updateStore.stateFlow.collectAsStateWithLifecycle(initialValue = UpdatePrefsState())
     val contentNotice by container.updateManager.contentNotice.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -112,7 +109,6 @@ fun MainScreen(container: AppContainer) {
     var showSettings by remember { mutableStateOf(false) }
     var showCalendarSync by remember { mutableStateOf(false) }
     var showMenuDialog by remember { mutableStateOf(false) }
-    var showUpdateSourceDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         container.updateManager.cleanupOldUpdates()
@@ -383,9 +379,15 @@ fun MainScreen(container: AppContainer) {
     UpdateHostDialog(
         state = updateUiState,
         onStartUpdate = { forceFull ->
-            val manifest = when (val s = updateUiState) {
-                is UpdateUiState.Available -> s.manifest
-                is UpdateUiState.FallbackOffer -> s.manifest
+            val current = updateUiState
+            if (current is UpdateUiState.Available && current.isPreview) {
+                container.updateManager.dismissDialog()
+                Toast.makeText(context, R.string.update_preview_clicked, Toast.LENGTH_LONG).show()
+                return@UpdateHostDialog
+            }
+            val manifest = when (current) {
+                is UpdateUiState.Available -> current.manifest
+                is UpdateUiState.FallbackOffer -> current.manifest
                 else -> null
             }
             if (manifest != null) {
@@ -410,23 +412,8 @@ fun MainScreen(container: AppContainer) {
         onDismiss = {
             container.updateManager.dismissDialog()
         },
-        onOpenSourceConfig = {
-            showUpdateSourceDialog = true
-        },
+        onOpenSourceConfig = null,
     )
-
-    if (showUpdateSourceDialog) {
-        UpdateSourceConfigDialog(
-            initialUrl = updatePrefs.manifestUrl,
-            onDismiss = { showUpdateSourceDialog = false },
-            onSave = { rawUrl ->
-                scope.launch {
-                    container.updateStore.setManifestUrl(rawUrl)
-                    showUpdateSourceDialog = false
-                }
-            },
-        )
-    }
 }
 
 @Composable

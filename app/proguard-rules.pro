@@ -1,21 +1,36 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# ShiftPlan R8/ProGuard rules for smaller, faster release APKs & tiny delta patches.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Keep Kotlinx Serialization metadata & generated serializers
+-keepattributes *Annotation*, InnerClasses
+-dontnote kotlinx.serialization.AnnotationsKt
+-keepclassmembers class kotlinx.serialization.json.** {
+    *** Companion;
+}
+-keepclasseswithmembers class kotlinx.serialization.json.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses class ua.ami.shiftplan.**$$serializer { *; }
+-keepclassmembers class ua.ami.shiftplan.** {
+    *** Companion;
+}
+-keepclasseswithmembers class ua.ami.shiftplan.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Keep Room entities, DAOs, and database classes intact for migrations & schema safety
+-keep class ua.ami.shiftplan.data.db.** { *; }
+-keep class ua.ami.shiftplan.data.prefs.** { *; }
+-keep class ua.ami.shiftplan.data.update.** { *; }
+-keep class ua.ami.shiftplan.data.backup.** { *; }
+-keep class * extends androidx.room.RoomDatabase
+-dontwarn androidx.room.paging.**
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep Android manifest components & Compose BuildConfig
+-keep class ua.ami.shiftplan.ShiftPlanApp { *; }
+-keep class ua.ami.shiftplan.MainActivity { *; }
+-keep class ua.ami.shiftplan.platform.** { *; }
+-keep class ua.ami.shiftplan.BuildConfig { *; }
+
+# Keep stack trace line numbers for easier debugging
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

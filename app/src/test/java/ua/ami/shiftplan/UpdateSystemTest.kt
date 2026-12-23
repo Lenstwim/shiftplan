@@ -134,13 +134,13 @@ class UpdateSystemTest {
         val manifest = UpdateManifest(
             latestVersionCode = 4,
             latestVersionName = "1.0.3",
-            fullApkUrl = "https://github.com/u/r/releases/download/v1.0.3/app.apk",
+            fullApkUrl = "https://github.com/Lenstwim/shiftplan/releases/download/v1.0.3/app.apk",
             fullApkSizeBytes = 10_000_000L,
             fullApkSha256 = sha,
             patches = listOf(
                 PatchDescriptor(
                     fromVersionCode = 3,
-                    url = "https://github.com/u/r/releases/download/v1.0.3/patch.spdf",
+                    url = "https://github.com/Lenstwim/shiftplan/releases/download/v1.0.3/patch.spdf",
                     sizeBytes = 600_000L,
                     sha256 = sha,
                 )
@@ -157,13 +157,13 @@ class UpdateSystemTest {
         val manifestTooLarge = UpdateManifest(
             latestVersionCode = 4,
             latestVersionName = "1.0.3",
-            fullApkUrl = "https://github.com/u/r/releases/download/v1.0.3/app.apk",
+            fullApkUrl = "https://github.com/Lenstwim/shiftplan/releases/download/v1.0.3/app.apk",
             fullApkSizeBytes = 10_000_000L,
             fullApkSha256 = sha,
             patches = listOf(
                 PatchDescriptor(
                     fromVersionCode = 3,
-                    url = "https://github.com/u/r/releases/download/v1.0.3/patch.spdf",
+                    url = "https://github.com/Lenstwim/shiftplan/releases/download/v1.0.3/patch.spdf",
                     sizeBytes = 7_500_000L,
                     sha256 = sha,
                 )
@@ -176,7 +176,7 @@ class UpdateSystemTest {
             patches = listOf(
                 PatchDescriptor(
                     fromVersionCode = 3,
-                    url = "http://github.com/u/r/releases/download/v1.0.3/patch.spdf",
+                    url = "http://github.com/Lenstwim/shiftplan/releases/download/v1.0.3/patch.spdf",
                     sizeBytes = 100_000L,
                     sha256 = sha,
                 )

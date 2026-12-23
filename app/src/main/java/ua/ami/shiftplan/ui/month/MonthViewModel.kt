@@ -10,11 +10,14 @@ import ua.ami.shiftplan.data.db.ShiftTypeEntity
 import ua.ami.shiftplan.data.prefs.AppSettings
 import ua.ami.shiftplan.data.prefs.SettingsStore
 import ua.ami.shiftplan.domain.PatternGenerator
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -53,11 +56,14 @@ class MonthViewModel(
             entriesByDate = entries.associateBy { it.dateEpochDay },
             settings = settings,
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = MonthUiState(),
-    )
+    }
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = MonthUiState(),
+        )
 
     private val _bottomMode = MutableStateFlow(MonthBottomMode.NONE)
     val bottomMode: StateFlow<MonthBottomMode> = _bottomMode.asStateFlow()

@@ -10,6 +10,7 @@ data class PatchDescriptor(
     val url: String,
     val sizeBytes: Long,
     val sha256: String,
+    val signature: String = "",
 )
 
 @Serializable
@@ -17,6 +18,7 @@ data class ContentDescriptor(
     val version: Int,
     val url: String,
     val sha256: String,
+    val signature: String = "",
 )
 
 @Serializable
@@ -111,6 +113,12 @@ enum class UpdateErrorKind {
     NOT_CONFIGURED,
     HASH_MISMATCH,
     INSTALL_FAILED,
+    SIGNATURE_MISMATCH,
+    DOWNGRADE_BLOCKED,
+    UNTRUSTED_SIGNATURE,
+    KEY_NOT_CONFIGURED,
+    ROLLBACK_BLOCKED,
+    HOST_BLOCKED,
 }
 
 sealed interface UpdateUiState {
@@ -122,6 +130,7 @@ sealed interface UpdateUiState {
         val manifest: UpdateManifest,
         val selection: UpdateSelection,
         val isMandatory: Boolean,
+        val isPreview: Boolean = false,
     ) : UpdateUiState
 
     data class Downloading(
@@ -168,7 +177,7 @@ object UpdatePlanner {
         )
         val candidate = manifest.patches.firstOrNull { p ->
             p.fromVersionCode == installedVersionCode &&
-                p.url.startsWith("https://", ignoreCase = true) &&
+                UpdateTrust.isAllowedOfficialUrl(p.url) &&
                 p.sha256.length == 64 &&
                 p.sizeBytes > 0L
         } ?: return full
@@ -202,7 +211,7 @@ object UpdatePlanner {
     }
 
     fun isAllowedHttpsUrl(url: String): Boolean {
-        return url.startsWith("https://", ignoreCase = true) && !url.contains(" ")
+        return UpdateTrust.isAllowedOfficialUrl(url)
     }
 
     fun formatSizeMb(bytes: Long): String {

@@ -182,7 +182,7 @@ fun MonthTab(
             .uppercase(locale)
         "$name ${visibleMonth.year}"
     }
-    val isCurrentMonth = visibleMonth == YearMonth.now()
+    val isCurrentMonth = visibleMonth == baseMonth
 
     Column(
         modifier = Modifier
@@ -262,15 +262,17 @@ fun MonthTab(
         }
 
         // Crisp weekday strip (ПН ВТ СР ЧТ ПТ СБ ВС)
-        val weekdayLabels = listOf(
-            R.string.wd_mon,
-            R.string.wd_tue,
-            R.string.wd_wed,
-            R.string.wd_thu,
-            R.string.wd_fri,
-            R.string.wd_sat,
-            R.string.wd_sun,
-        )
+        val weekdayLabels = remember {
+            listOf(
+                R.string.wd_mon,
+                R.string.wd_tue,
+                R.string.wd_wed,
+                R.string.wd_thu,
+                R.string.wd_fri,
+                R.string.wd_sat,
+                R.string.wd_sun,
+            )
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -298,13 +300,16 @@ fun MonthTab(
         ) {
             HorizontalPager(
                 state = pagerState,
+                beyondViewportPageCount = 1,
                 pageSpacing = 12.dp,
                 key = { it },
                 modifier = Modifier
                     .fillMaxSize()
                     .clipToBounds(),
             ) { page ->
-                val ym = baseMonth.plusMonths((page - PAGER_CENTER_PAGE).toLong())
+                val ym = remember(page, baseMonth) {
+                    baseMonth.plusMonths((page - PAGER_CENTER_PAGE).toLong())
+                }
                 MonthGridPage(
                     yearMonth = ym,
                     shifts = dataState.shifts,

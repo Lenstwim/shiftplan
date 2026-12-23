@@ -394,4 +394,22 @@
     <string name="update_source_dialog_hint">Zadejte veřejný repozitář (např. user/shiftplan) nebo přímý HTTPS odkaz na update-manifest.json.</string>
     <string name="update_source_input_label">Repozitář nebo URL manifestu</string>
     <string name="update_content_updated">Číselníky aktualizovány (svátky a kurzy)</string>
+    <string name="update_error_signature">Podpis APK se neshoduje s nainstalovanou aplikací. Instalace zrušena kvůli ochraně kalendáře.</string>
+    <string name="update_error_downgrade">Tento APK je starší než nainstalovaná verze. Návrat zpět byl zablokován kvůli ochraně dat.</string>
+    <string name="update_backup_created">Před aktualizací byla uložena záloha kalendáře.</string>
+    <string name="update_integrity_warning">Po aktualizaci byla zjištěna chyba databáze kalendáře. Data nebyla smazána — obnovte zálohu v Nastavení.</string>
+    <string name="update_channel_name">Aktualizace aplikace</string>
+    <string name="update_channel_desc">Upozornění na nové verze ShiftPlan</string>
+    <string name="update_notification_title">Je dostupná aktualizace ShiftPlan %1$s</string>
+    <string name="update_notification_body_patch">Klepnutím aktualizujete malým patchem (%1$s místo %2$s). Všechna data zůstanou.</string>
+    <string name="update_notification_body_full">Klepnutím zobrazíte novinky a aktualizujete (%1$s).</string>
+    <string name="update_preview_badge">TEST</string>
+    <string name="update_preview_clicked">Toto je testovací náhled okna aktualizace — žádné soubory se nestahovaly.</string>
+    <string name="settings_update_source_locked_title">Oficiální kanál (chráněno)</string>
+    <string name="settings_update_security_active">Připnuto k %1$s • podpis ECDSA aktivní</string>
+    <string name="settings_update_security_pending_key">Připnuto k %1$s • čeká na podpisový klíč</string>
+    <string name="update_error_untrusted_sig">Neplatný digitální podpis aktualizace. Možná manipulace se souborem — instalace zablokována.</string>
+    <string name="update_error_key_not_set">Toto sestavení ještě nemá veřejný klíč autora. Nepodepsané aktualizace jsou blokovány.</string>
+    <string name="update_error_rollback">Zjištěn pokus o vrácení verze manifestu nebo číselníků. Aktualizace zablokována kvůli bezpečnosti.</string>
+    <string name="update_error_host_blocked">Adresa stahování zablokována: povolena jsou pouze oficiální vydání Lenstwim/shiftplan na GitHubu.</string>
 </resources>

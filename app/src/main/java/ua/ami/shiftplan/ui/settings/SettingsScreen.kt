@@ -39,7 +39,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -83,10 +83,9 @@ import ua.ami.shiftplan.R
 import ua.ami.shiftplan.data.backup.ShifterImportPlan
 import ua.ami.shiftplan.data.prefs.HolidayRateScope
 import ua.ami.shiftplan.data.prefs.RateMode
-import ua.ami.shiftplan.data.update.UpdatePrefsState
+import ua.ami.shiftplan.data.update.UpdateTrust
 import ua.ami.shiftplan.platform.PdfExporter
 import ua.ami.shiftplan.ui.components.shiftDisplayName
-import ua.ami.shiftplan.ui.update.UpdateSourceConfigDialog
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -124,9 +123,6 @@ fun SettingsScreen(
     var isApplyingShifter by remember { mutableStateOf(false) }
     var shifterPlan by remember { mutableStateOf<ShifterImportPlan?>(null) }
     var shifterError by remember { mutableStateOf<String?>(null) }
-
-    val updatePrefs by container.updateStore.stateFlow.collectAsStateWithLifecycle(initialValue = UpdatePrefsState())
-    var showUpdateSourceDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(
         currentSettings.baseHourlyRateCzk,
@@ -729,30 +725,31 @@ fun SettingsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { showUpdateSourceDialog = true }
                         .padding(horizontal = 4.dp, vertical = 10.dp)
-                        .testTag("settings_update_source"),
+                        .testTag("settings_update_source_locked"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.CloudDownload,
+                        imageVector = Icons.Rounded.VerifiedUser,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = stringResource(R.string.settings_update_source),
+                            text = stringResource(R.string.settings_update_source_locked_title),
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Medium,
                         )
                         Text(
-                            text = updatePrefs.manifestUrl.ifBlank {
-                                stringResource(R.string.settings_update_source_empty)
-                            },
+                            text = stringResource(
+                                if (UpdateTrust.isPublicKeyConfigured()) R.string.settings_update_security_active
+                                else R.string.settings_update_security_pending_key,
+                                UpdateTrust.OFFICIAL_REPO,
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -803,19 +800,6 @@ fun SettingsScreen(
         ShifterErrorDialog(
             message = msg,
             onDismiss = { shifterError = null },
-        )
-    }
-
-    if (showUpdateSourceDialog) {
-        UpdateSourceConfigDialog(
-            initialUrl = updatePrefs.manifestUrl,
-            onDismiss = { showUpdateSourceDialog = false },
-            onSave = { rawUrl ->
-                scope.launch {
-                    container.updateStore.setManifestUrl(rawUrl)
-                    showUpdateSourceDialog = false
-                }
-            },
         )
     }
 }

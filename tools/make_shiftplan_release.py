@@ -25,6 +25,7 @@ Usage example:
 from __future__ import annotations
 
 import argparse
+import base64
 import gzip
 import hashlib
 import io
@@ -32,7 +33,9 @@ import json
 import os
 import shutil
 import struct
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -211,6 +214,94 @@ def parse_old_apk_spec(spec: str) -> Tuple[int, Path]:
     return code, path
 
 
+def _extract_pub_der_from_private(private_key: Path) -> bytes:
+    if shutil.which("openssl"):
+        return subprocess.run(
+            ["openssl", "ec", "-in", str(private_key), "-pubout", "-outform", "DER"],
+            check=True,
+            capture_output=True,
+        ).stdout
+    from cryptography.hazmat.primitives import serialization
+
+    key = serialization.load_pem_private_key(private_key.read_bytes(), password=None)
+    return key.public_key().public_bytes(
+        encoding=serialization.Encoding.DER,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
+
+
+def sign_file_ecdsa(file_path: Path, private_key: Path) -> str:
+    """Signs file_path with SHA256withECDSA (ASN.1 DER) and returns Base64 signature."""
+    if shutil.which("openssl"):
+        sig_der = subprocess.run(
+            ["openssl", "dgst", "-sha256", "-sign", str(private_key), "-binary", str(file_path)],
+            check=True,
+            capture_output=True,
+        ).stdout
+        return base64.b64encode(sig_der).decode("ascii")
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    key = serialization.load_pem_private_key(private_key.read_bytes(), password=None)
+    sig_der = key.sign(file_path.read_bytes(), ec.ECDSA(hashes.SHA256()))
+    return base64.b64encode(sig_der).decode("ascii")
+
+
+def verify_file_ecdsa(file_path: Path, signature_b64: str, public_key_spki_b64: str) -> bool:
+    """Verifies a Base64 ASN.1 DER SHA256withECDSA signature against a Base64 SPKI DER public key."""
+    if not file_path.is_file() or not signature_b64.strip() or not public_key_spki_b64.strip():
+        return False
+    try:
+        pub_der = base64.b64decode(public_key_spki_b64.strip())
+        sig_der = base64.b64decode("".join(signature_b64.split()))
+    except Exception:
+        return False
+
+    if shutil.which("openssl"):
+        with tempfile.TemporaryDirectory(prefix="sp_verify_") as td:
+            pub_path = Path(td) / "pub.der"
+            sig_path = Path(td) / "sig.bin"
+            pub_path.write_bytes(pub_der)
+            sig_path.write_bytes(sig_der)
+            res = subprocess.run(
+                [
+                    "openssl",
+                    "dgst",
+                    "-sha256",
+                    "-verify",
+                    str(pub_path),
+                    "-keyform",
+                    "DER",
+                    "-signature",
+                    str(sig_path),
+                    str(file_path),
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            return res.returncode == 0
+    try:
+        from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+
+        pub_key = serialization.load_der_public_key(pub_der)
+        pub_key.verify(sig_der, file_path.read_bytes(), ec.ECDSA(hashes.SHA256()))
+        return True
+    except (InvalidSignature, Exception):
+        return False
+
+
+def verify_bytes_ecdsa(data: bytes, signature_b64: str, public_key_spki_b64: str) -> bool:
+    with tempfile.NamedTemporaryFile(delete=False) as tf:
+        tmp = Path(tf.name)
+        tf.write(data)
+    try:
+        return verify_file_ecdsa(tmp, signature_b64, public_key_spki_b64)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Generate ShiftPlan SPDF1 delta patches & manifest")
     parser.add_argument("--repo", required=True, help="GitHub repository slug, e.g. user/shiftplan")
@@ -226,11 +317,46 @@ def main() -> int:
     parser.add_argument("--changelog-uk", action="append", default=[], help="Ukrainian changelog line (repeatable)")
     parser.add_argument("--changelog-en", action="append", default=[], help="English changelog line (repeatable)")
     parser.add_argument("--content-json", type=Path, default=None, help="Optional remote content.json to include")
+    parser.add_argument(
+        "--private-key",
+        type=Path,
+        default=None,
+        help="Path to ECDSA P-256 private key PEM (default: env UPDATE_SIGNING_KEY_PATH or release-signing/update_private_key.pem)",
+    )
+    parser.add_argument(
+        "--require-signature",
+        action="store_true",
+        help="Fail if no private signing key is available",
+    )
     args = parser.parse_args()
 
     if not args.new_apk.is_file():
         print(f"Error: new APK not found: {args.new_apk}", file=sys.stderr)
         return 1
+
+    repo_root = Path(__file__).resolve().parent.parent
+    env_key = os.environ.get("UPDATE_SIGNING_KEY_PATH", "").strip()
+    private_key: Optional[Path] = args.private_key or (Path(env_key) if env_key else None)
+    if private_key is None:
+        candidate = repo_root / "release-signing" / "update_private_key.pem"
+        if candidate.is_file():
+            private_key = candidate
+    if private_key is not None and not private_key.is_file():
+        print(f"Error: private signing key not found: {private_key}", file=sys.stderr)
+        return 1
+    if private_key is None and args.require_signature:
+        print(
+            "Error: signing key is required. Run `python3 tools/generate_update_keys.py` once first.",
+            file=sys.stderr,
+        )
+        return 1
+
+    pub_spki_b64: Optional[str] = None
+    if private_key is not None:
+        pub_spki_b64 = base64.b64encode(_extract_pub_der_from_private(private_key)).decode("ascii")
+        print(f"Signing enabled with key: {private_key}")
+    else:
+        print("Warning: no private signing key found — artifacts will be UNSIGNED (rejected by hardened clients).")
 
     repo = args.repo.strip().strip("/")
     base_url = f"https://github.com/{repo}/releases/download/{args.tag}"
@@ -269,15 +395,27 @@ def main() -> int:
         patch_dest = args.out_dir / patch_name
         patch_dest.write_bytes(patch_bytes)
         patch_sha = sha256_bytes(patch_bytes).hex()
-        print(f"  Verified {patch_name}: {len(patch_bytes) / 1024:.1f} KB ({ratio*100:.1f}% of full APK)")
-        patches_manifest.append(
-            {
-                "fromVersionCode": from_code,
-                "url": f"{base_url}/{patch_name}",
-                "sizeBytes": len(patch_bytes),
-                "sha256": patch_sha,
-            }
+        patch_sig = ""
+        if private_key is not None and pub_spki_b64 is not None:
+            patch_sig = sign_file_ecdsa(patch_dest, private_key)
+            if not verify_file_ecdsa(patch_dest, patch_sig, pub_spki_b64):
+                print(f"Error: signature self-check failed for {patch_name}", file=sys.stderr)
+                return 1
+            (args.out_dir / f"{patch_name}.sig").write_text(patch_sig + "\n", encoding="utf-8")
+        print(
+            f"  Verified {patch_name}: {len(patch_bytes) / 1024:.1f} KB "
+            f"({ratio*100:.1f}% of full APK)"
+            + (" [signed]" if patch_sig else "")
         )
+        entry = {
+            "fromVersionCode": from_code,
+            "url": f"{base_url}/{patch_name}",
+            "sizeBytes": len(patch_bytes),
+            "sha256": patch_sha,
+        }
+        if patch_sig:
+            entry["signature"] = patch_sig
+        patches_manifest.append(entry)
 
     changelog: Dict[str, List[str]] = {}
     if args.changelog_ru:
@@ -300,6 +438,13 @@ def main() -> int:
             "url": f"{base_url}/content.json",
             "sha256": sha256_hex(content_dest),
         }
+        if private_key is not None and pub_spki_b64 is not None:
+            content_sig = sign_file_ecdsa(content_dest, private_key)
+            if not verify_file_ecdsa(content_dest, content_sig, pub_spki_b64):
+                print("Error: signature self-check failed for content.json", file=sys.stderr)
+                return 1
+            (args.out_dir / "content.json.sig").write_text(content_sig + "\n", encoding="utf-8")
+            content_desc["signature"] = content_sig
 
     manifest = {
         "latestVersionCode": args.version_code,
@@ -316,6 +461,14 @@ def main() -> int:
 
     manifest_path = args.out_dir / "update-manifest.json"
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if private_key is not None and pub_spki_b64 is not None:
+        manifest_sig = sign_file_ecdsa(manifest_path, private_key)
+        if not verify_file_ecdsa(manifest_path, manifest_sig, pub_spki_b64):
+            print("Error: signature self-check failed for update-manifest.json", file=sys.stderr)
+            return 1
+        manifest_sig_path = args.out_dir / "update-manifest.json.sig"
+        manifest_sig_path.write_text(manifest_sig + "\n", encoding="utf-8")
+        print(f"Signed and wrote {manifest_sig_path}")
     print(f"Wrote {manifest_path}")
     print("Upload all files in release_assets/ to your GitHub Release tag:", args.tag)
     return 0

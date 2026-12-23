@@ -394,4 +394,22 @@
     <string name="update_source_dialog_hint">Wpisz publiczne repozytorium (np. user/shiftplan) lub bezpośredni link HTTPS do update-manifest.json.</string>
     <string name="update_source_input_label">Repozytorium lub URL manifestu</string>
     <string name="update_content_updated">Zaktualizowano dane (święta i kursy)</string>
+    <string name="update_error_signature">Podpis APK nie zgadza się z zainstalowaną aplikacją. Instalacja anulowana, aby chronić kalendarz.</string>
+    <string name="update_error_downgrade">Ten plik APK jest starszy niż zainstalowana wersja. Cofnięcie wersji zablokowano dla ochrony danych.</string>
+    <string name="update_backup_created">Przed aktualizacją zapisano kopię zapasową kalendarza.</string>
+    <string name="update_integrity_warning">Po aktualizacji wykryto błąd bazy kalendarza. Dane nie zostały usunięte — przywróć kopię w Ustawieniach.</string>
+    <string name="update_channel_name">Aktualizacje aplikacji</string>
+    <string name="update_channel_desc">Powiadomienia o nowych wersjach ShiftPlan</string>
+    <string name="update_notification_title">Dostępna aktualizacja ShiftPlan %1$s</string>
+    <string name="update_notification_body_patch">Dotknij, aby zaktualizować patchem (%1$s zamiast %2$s). Dane pozostaną.</string>
+    <string name="update_notification_body_full">Dotknij, aby zobaczyć zmiany i zaktualizować (%1$s).</string>
+    <string name="update_preview_badge">TEST</string>
+    <string name="update_preview_clicked">To jest podgląd testowy okna aktualizacji — nie pobrano żadnych plików.</string>
+    <string name="settings_update_source_locked_title">Oficjalny kanał (zablokowany)</string>
+    <string name="settings_update_security_active">Przypięto do %1$s • podpis ECDSA aktywny</string>
+    <string name="settings_update_security_pending_key">Przypięto do %1$s • oczekiwanie na klucz podpisu</string>
+    <string name="update_error_untrusted_sig">Nieprawidłowy podpis cyfrowy aktualizacji. Możliwa manipulacja plikiem — instalacja zablokowana.</string>
+    <string name="update_error_key_not_set">Ta wersja nie ma jeszcze klucza publicznego autora. Niepodpisane aktualizacje są zablokowane.</string>
+    <string name="update_error_rollback">Wykryto próbę cofnięcia wersji manifestu lub słowników. Aktualizacja zablokowana ze względów bezpieczeństwa.</string>
+    <string name="update_error_host_blocked">Host pobierania zablokowany: dozwolone są tylko oficjalne wydania Lenstwim/shiftplan na GitHub.</string>
 </resources>

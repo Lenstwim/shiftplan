@@ -3,7 +3,10 @@ package ua.ami.shiftplan.data.update
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CancellationException
@@ -19,10 +22,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import ua.ami.shiftplan.BuildConfig
 import ua.ami.shiftplan.R
+import ua.ami.shiftplan.data.backup.BackupManager
+import ua.ami.shiftplan.data.db.AppDatabase
 import ua.ami.shiftplan.data.prefs.SettingsStore
 import ua.ami.shiftplan.domain.HolidayCalculator
 import ua.ami.shiftplan.domain.HolidayCategory
 import ua.ami.shiftplan.domain.HolidayItem
+import ua.ami.shiftplan.platform.UpdateNotifier
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -35,6 +41,7 @@ class UpdateManager(
     private val context: Context,
     private val updateStore: UpdateStore,
     private val settingsStore: SettingsStore,
+    private val backupManager: BackupManager? = null,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val json = Json { ignoreUnknownKeys = true }
@@ -61,6 +68,21 @@ class UpdateManager(
                 applyRemoteHolidays(payload)
             }
         }
+    }
+
+    /**
+     * Runs once after an app version upgrade to verify SQLite calendar integrity non-destructively.
+     * Never wipes or alters user records.
+     */
+    suspend fun runPostUpdateSafetyCheck(database: AppDatabase) = withContext(Dispatchers.IO) {
+        val prefs = updateStore.getState()
+        val currentCode = BuildConfig.VERSION_CODE
+        if (prefs.lastRunVersionCode == currentCode) return@withContext
+        val ok = AppDatabase.verifyIntegrity(database)
+        if (!ok) {
+            _contentNotice.value = context.getString(R.string.update_integrity_warning)
+        }
+        updateStore.setLastRunVersionCode(currentCode)
     }
 
     fun cleanupOldUpdates() {
@@ -97,49 +119,57 @@ class UpdateManager(
         _uiState.value = UpdateUiState.Idle
     }
 
+    private class SecurityUpdateException(val kind: UpdateErrorKind, message: String = "") : Exception(message)
+
+    private suspend fun fetchAndVerifyManifest(prefs: UpdatePrefsState): UpdateManifest {
+        if (!UpdateTrust.isPublicKeyConfigured()) {
+            throw SecurityUpdateException(UpdateErrorKind.KEY_NOT_CONFIGURED)
+        }
+        val manifestBytes = downloadBytes(UpdateTrust.OFFICIAL_MANIFEST_URL, MAX_MANIFEST_BYTES)
+        val sigBytes = downloadBytes(UpdateTrust.OFFICIAL_MANIFEST_SIG_URL, MAX_SIGNATURE_BYTES)
+        val sigBase64 = sigBytes.toString(Charsets.UTF_8).trim()
+        if (!UpdateTrust.verifySignature(manifestBytes, sigBase64)) {
+            throw SecurityUpdateException(UpdateErrorKind.UNTRUSTED_SIGNATURE)
+        }
+        val manifest = json.decodeFromString<UpdateManifest>(manifestBytes.toString(Charsets.UTF_8))
+        if (manifest.latestVersionCode < prefs.maxSeenManifestVersion) {
+            throw SecurityUpdateException(UpdateErrorKind.ROLLBACK_BLOCKED)
+        }
+        if (!UpdateTrust.isAllowedOfficialUrl(manifest.fullApkUrl)) {
+            throw SecurityUpdateException(UpdateErrorKind.HOST_BLOCKED)
+        }
+        if (manifest.fullApkSha256.length != 64) {
+            throw SecurityUpdateException(UpdateErrorKind.INVALID_MANIFEST)
+        }
+        updateStore.recordSeenManifestVersion(manifest.latestVersionCode)
+        return manifest
+    }
+
     fun checkForUpdates(isManual: Boolean) {
         if (activeJob?.isActive == true) return
         activeJob = scope.launch {
             val prefs = updateStore.getState()
-            val manifestUrl = prefs.manifestUrl.trim()
-
-            if (manifestUrl.isBlank()) {
-                if (isManual) _uiState.value = UpdateUiState.Error(UpdateErrorKind.NOT_CONFIGURED)
-                return@launch
-            }
-            if (!UpdatePlanner.isAllowedHttpsUrl(manifestUrl)) {
-                if (isManual) _uiState.value = UpdateUiState.Error(UpdateErrorKind.INSECURE_URL)
-                return@launch
-            }
-
             val now = System.currentTimeMillis()
             if (!isManual && now - prefs.lastCheckedAtMillis < AUTO_CHECK_INTERVAL_MILLIS) {
                 return@launch
             }
-
             if (isManual) {
                 _uiState.value = UpdateUiState.Checking
             }
 
             try {
-                val rawJson = downloadText(manifestUrl, MAX_MANIFEST_BYTES)
-                val manifest = json.decodeFromString<UpdateManifest>(rawJson)
+                val manifest = fetchAndVerifyManifest(prefs)
                 updateStore.setLastChecked(now)
 
-                // Layer 1: Silent remote reference data update (holidays / default rates / notice)
+                // Layer 1: Silent remote reference data update (signed holidays / default rates / notice)
                 manifest.content?.let { contentDesc ->
                     maybeUpdateContent(contentDesc, prefs.appliedContentVersion)
                 }
 
-                // Layer 2: Binary APK delta update (or full APK fallback)
+                // Layer 2: Signed binary APK delta update (or signed full APK)
                 val installedCode = BuildConfig.VERSION_CODE
                 if (manifest.latestVersionCode <= installedCode) {
                     if (isManual) _uiState.value = UpdateUiState.UpToDate
-                    return@launch
-                }
-
-                if (!UpdatePlanner.isAllowedHttpsUrl(manifest.fullApkUrl)) {
-                    if (isManual) _uiState.value = UpdateUiState.Error(UpdateErrorKind.INVALID_MANIFEST)
                     return@launch
                 }
 
@@ -157,12 +187,102 @@ class UpdateManager(
                 )
             } catch (ce: CancellationException) {
                 throw ce
+            } catch (se: SecurityUpdateException) {
+                if (isManual) _uiState.value = UpdateUiState.Error(se.kind, se.message.orEmpty())
             } catch (e: kotlinx.serialization.SerializationException) {
                 if (isManual) _uiState.value = UpdateUiState.Error(UpdateErrorKind.INVALID_MANIFEST, e.message.orEmpty())
             } catch (e: Exception) {
                 if (isManual) _uiState.value = UpdateUiState.Error(UpdateErrorKind.NETWORK, e.message.orEmpty())
             }
         }
+    }
+
+    /**
+     * Silent background check invoked daily by AlarmManager.
+     * Shows a system notification if a newer version is available so tapping it opens the popup.
+     */
+    suspend fun checkForUpdatesInBackground(): Boolean = withContext(Dispatchers.IO) {
+        val prefs = updateStore.getState()
+        try {
+            val manifest = fetchAndVerifyManifest(prefs)
+            val now = System.currentTimeMillis()
+            updateStore.setLastChecked(now)
+
+            manifest.content?.let { contentDesc ->
+                maybeUpdateContent(contentDesc, prefs.appliedContentVersion)
+            }
+
+            val installedCode = BuildConfig.VERSION_CODE
+            if (manifest.latestVersionCode <= installedCode) return@withContext false
+
+            val isMandatory = installedCode < manifest.minSupportedVersionCode
+            if (!isMandatory) {
+                if (prefs.skippedVersionCode == manifest.latestVersionCode) return@withContext false
+                if (now < prefs.snoozedUntilMillis) return@withContext false
+            }
+
+            val selection = UpdatePlanner.chooseDownload(manifest, installedCode)
+            val patchSize = (selection as? UpdateSelection.Patch)?.sizeBytes
+            UpdateNotifier.showUpdateAvailableNotification(
+                context = context,
+                versionCode = manifest.latestVersionCode,
+                versionName = manifest.latestVersionName,
+                patchSizeBytes = patchSize,
+                fullSizeBytes = manifest.fullApkSizeBytes,
+                isPreview = false,
+            )
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Displays a safe local preview of the UpdateHostDialog (never downloads or installs anything).
+     */
+    fun showPreviewUpdate(
+        versionCode: Int = BuildConfig.VERSION_CODE + 1,
+        versionName: String = UpdateNotifier.defaultPreviewVersionName(),
+        patchSizeBytes: Long = UpdateNotifier.DEFAULT_PREVIEW_PATCH_BYTES,
+        fullSizeBytes: Long = UpdateNotifier.DEFAULT_PREVIEW_FULL_BYTES,
+        customNotes: String = "",
+    ) {
+        val notesList = customNotes.lines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .ifEmpty {
+                listOf(
+                    "Мгновенное обновление патчем без полной перекачки APK",
+                    "Автоматическая резервная копия календаря перед установкой",
+                    "Проверка подписи и защита от отката версии",
+                )
+            }
+        val dummySha = "0".repeat(64)
+        val patchDesc = PatchDescriptor(
+            fromVersionCode = BuildConfig.VERSION_CODE,
+            url = "https://github.com/Lenstwim/shiftplan/releases/latest",
+            sizeBytes = patchSizeBytes.coerceAtLeast(1L),
+            sha256 = dummySha,
+        )
+        val manifest = UpdateManifest(
+            latestVersionCode = maxOf(versionCode, BuildConfig.VERSION_CODE + 1),
+            latestVersionName = versionName.ifBlank { UpdateNotifier.defaultPreviewVersionName() },
+            changelog = mapOf(
+                "ru" to notesList,
+                "uk" to notesList,
+                "en" to notesList,
+            ),
+            fullApkUrl = "https://github.com/Lenstwim/shiftplan/releases/latest",
+            fullApkSizeBytes = fullSizeBytes.coerceAtLeast(patchSizeBytes + 1L),
+            fullApkSha256 = dummySha,
+            patches = listOf(patchDesc),
+        )
+        _uiState.value = UpdateUiState.Available(
+            manifest = manifest,
+            selection = UpdateSelection.Patch(patchDesc),
+            isMandatory = false,
+            isPreview = true,
+        )
     }
 
     fun startUpdate(manifest: UpdateManifest, forceFullApk: Boolean = false) {
@@ -178,8 +298,16 @@ class UpdateManager(
                 UpdatePlanner.chooseDownload(manifest, BuildConfig.VERSION_CODE)
             }
 
-            if (!UpdatePlanner.isAllowedHttpsUrl(selection.url)) {
-                _uiState.value = UpdateUiState.Error(UpdateErrorKind.INSECURE_URL)
+            if (!UpdateTrust.isAllowedOfficialUrl(selection.url)) {
+                _uiState.value = UpdateUiState.Error(UpdateErrorKind.HOST_BLOCKED)
+                return@launch
+            }
+            if (!UpdateTrust.isPublicKeyConfigured()) {
+                _uiState.value = UpdateUiState.Error(UpdateErrorKind.KEY_NOT_CONFIGURED)
+                return@launch
+            }
+            if (manifest.latestVersionCode <= BuildConfig.VERSION_CODE) {
+                _uiState.value = UpdateUiState.Error(UpdateErrorKind.ROLLBACK_BLOCKED)
                 return@launch
             }
 
@@ -208,21 +336,29 @@ class UpdateManager(
                     )
                 }
 
-                // Verify downloaded file SHA-256
+                // Mandatory SHA-256 verification for both patch and full APK
                 val downloadedHash = DeltaPatcher.sha256Hex(downloadedFile)
-                if (selection.sha256.length == 64 &&
+                if (selection.sha256.length != 64 ||
                     !downloadedHash.equals(selection.sha256, ignoreCase = true)
                 ) {
                     downloadedFile.delete()
-                    if (selection is UpdateSelection.Patch) {
-                        _uiState.value = UpdateUiState.FallbackOffer(
-                            manifest = manifest,
-                            message = context.getString(R.string.update_patch_hash_error),
-                        )
-                    } else {
-                        _uiState.value = UpdateUiState.Error(UpdateErrorKind.HASH_MISMATCH)
-                    }
+                    _uiState.value = UpdateUiState.Error(UpdateErrorKind.HASH_MISMATCH)
                     return@launch
+                }
+
+                // Verify ECDSA P-256 author signature on patch before executing DeltaPatcher
+                if (selection is UpdateSelection.Patch) {
+                    val patchSig = selection.descriptor.signature.ifBlank {
+                        runCatching {
+                            downloadBytes("${selection.url}.sig", MAX_SIGNATURE_BYTES)
+                                .toString(Charsets.UTF_8).trim()
+                        }.getOrDefault("")
+                    }
+                    if (!UpdateTrust.verifyFileSignature(downloadedFile, patchSig)) {
+                        downloadedFile.delete()
+                        _uiState.value = UpdateUiState.Error(UpdateErrorKind.UNTRUSTED_SIGNATURE)
+                        return@launch
+                    }
                 }
 
                 // If patch, reconstruct full APK from currently installed APK
@@ -258,6 +394,21 @@ class UpdateManager(
                     }
                 } else {
                     downloadedFile
+                }
+
+                // Verify APK package name, anti-downgrade, and matching release signature
+                val apkCheckError = verifyCandidateApk(readyApk)
+                if (apkCheckError != null) {
+                    readyApk.delete()
+                    _uiState.value = UpdateUiState.Error(apkCheckError)
+                    return@launch
+                }
+
+                // Save an automatic safety snapshot of the user's calendar before launching installer
+                backupManager?.saveAutoBackupBeforeImport(
+                    "pre_update_v${BuildConfig.VERSION_CODE}_to_v${manifest.latestVersionCode}"
+                )?.onSuccess {
+                    _contentNotice.value = context.getString(R.string.update_backup_created)
                 }
 
                 val needsPerm = !context.packageManager.canRequestPackageInstalls()
@@ -311,6 +462,11 @@ class UpdateManager(
             openInstallPermissionSettings(hostContext)
             return false
         }
+        val apkCheckError = verifyCandidateApk(apkFile)
+        if (apkCheckError != null) {
+            _uiState.value = UpdateUiState.Error(apkCheckError)
+            return false
+        }
         return try {
             val uri = FileProvider.getUriForFile(
                 hostContext,
@@ -332,18 +488,84 @@ class UpdateManager(
         }
     }
 
+    /**
+     * Guards user calendar data by rejecting APKs with a different package name,
+     * older versionCode (downgrade), or mismatched signing certificate.
+     */
+    @Suppress("DEPRECATION")
+    private fun verifyCandidateApk(apkFile: File): UpdateErrorKind? {
+        return runCatching {
+            val pm = context.packageManager
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                PackageManager.GET_SIGNATURES
+            }
+            val archiveInfo = pm.getPackageArchiveInfo(apkFile.absolutePath, flags)
+                ?: return UpdateErrorKind.INSTALL_FAILED
+            if (archiveInfo.packageName != context.packageName) {
+                return UpdateErrorKind.SIGNATURE_MISMATCH
+            }
+            val installedInfo = pm.getPackageInfo(context.packageName, flags)
+            val archiveVersion = versionCodeOf(archiveInfo)
+            val installedVersion = versionCodeOf(installedInfo)
+            if (archiveVersion <= installedVersion) {
+                return UpdateErrorKind.DOWNGRADE_BLOCKED
+            }
+            val installedCerts = signingCertHashes(installedInfo)
+            val archiveCerts = signingCertHashes(archiveInfo)
+            if (installedCerts.isEmpty() || archiveCerts.isEmpty() || (installedCerts intersect archiveCerts).isEmpty()) {
+                return UpdateErrorKind.SIGNATURE_MISMATCH
+            }
+            null
+        }.getOrDefault(null)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun versionCodeOf(info: PackageInfo): Long {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.longVersionCode
+        } else {
+            info.versionCode.toLong()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun signingCertHashes(info: PackageInfo): Set<String> {
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val signingInfo = info.signingInfo ?: return emptySet()
+            if (signingInfo.hasMultipleSigners()) signingInfo.apkContentsSigners
+            else signingInfo.signingCertificateHistory
+        } else {
+            info.signatures
+        } ?: return emptySet()
+        return signatures.map { DeltaPatcher.sha256Hex(it.toByteArray()) }.toSet()
+    }
+
     private suspend fun maybeUpdateContent(descriptor: ContentDescriptor, currentVersion: Int) {
         if (descriptor.version <= currentVersion) return
-        if (!UpdatePlanner.isAllowedHttpsUrl(descriptor.url)) return
+        if (!UpdateTrust.isAllowedOfficialUrl(descriptor.url)) return
+        if (!UpdateTrust.isPublicKeyConfigured()) return
         runCatching {
-            val contentJson = downloadText(descriptor.url, MAX_CONTENT_BYTES)
-            val actualHash = DeltaPatcher.sha256Hex(contentJson.toByteArray(Charsets.UTF_8))
-            if (descriptor.sha256.length == 64 &&
+            val contentBytes = downloadBytes(descriptor.url, MAX_CONTENT_BYTES)
+            val contentSig = descriptor.signature.ifBlank {
+                downloadBytes("${descriptor.url}.sig", MAX_SIGNATURE_BYTES)
+                    .toString(Charsets.UTF_8).trim()
+            }
+            if (!UpdateTrust.verifySignature(contentBytes, contentSig)) {
+                return
+            }
+            val actualHash = DeltaPatcher.sha256Hex(contentBytes)
+            if (descriptor.sha256.length != 64 ||
                 !actualHash.equals(descriptor.sha256, ignoreCase = true)
             ) {
                 return
             }
+            val contentJson = contentBytes.toString(Charsets.UTF_8)
             val payload = json.decodeFromString<RemoteContentPayload>(contentJson)
+            if (payload.version != descriptor.version || payload.version <= currentVersion) {
+                return
+            }
             updateStore.saveContentCache(payload.version, contentJson)
             applyRemoteHolidays(payload)
             applyRemoteDefaultRates(payload)
@@ -390,7 +612,7 @@ class UpdateManager(
         }
     }
 
-    private fun downloadText(rawUrl: String, maxBytes: Int): String {
+    private fun downloadBytes(rawUrl: String, maxBytes: Int): ByteArray {
         val conn = openHttpsConnectionWithRedirects(rawUrl)
         return try {
             val code = conn.responseCode
@@ -407,7 +629,7 @@ class UpdateManager(
                     out.write(buf, 0, read)
                 }
             }
-            out.toString(Charsets.UTF_8.name())
+            out.toByteArray()
         } finally {
             conn.disconnect()
         }
@@ -446,8 +668,8 @@ class UpdateManager(
     private fun openHttpsConnectionWithRedirects(startUrl: String, maxRedirects: Int = 5): HttpURLConnection {
         var currentUrl = startUrl
         repeat(maxRedirects + 1) {
-            if (!UpdatePlanner.isAllowedHttpsUrl(currentUrl)) {
-                error("Only HTTPS URLs are allowed")
+            if (!UpdateTrust.isAllowedOfficialUrl(currentUrl)) {
+                throw SecurityUpdateException(UpdateErrorKind.HOST_BLOCKED, "Disallowed host")
             }
             val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15_000
@@ -473,6 +695,7 @@ class UpdateManager(
         private const val SNOOZE_INTERVAL_MILLIS = 24L * 60L * 60L * 1000L // 24 hours
         private const val MAX_MANIFEST_BYTES = 256 * 1024
         private const val MAX_CONTENT_BYTES = 512 * 1024
+        private const val MAX_SIGNATURE_BYTES = 4096
         private const val MAX_DOWNLOAD_BYTES = 200L * 1024L * 1024L
     }
 }

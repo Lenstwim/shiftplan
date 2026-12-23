@@ -88,9 +88,14 @@ object HolidayCalculator {
     }
 
     fun getEnabledHolidaysForDate(date: LocalDate, settings: AppSettings): List<HolidayItem> {
-        val builtIn = getAllHolidaysForYear(date.year)[date].orEmpty()
-        val remote = remoteHolidaysByDate[date].orEmpty()
-        val all = if (remote.isEmpty()) builtIn else builtIn + remote
+        val builtIn = getAllHolidaysForYear(date.year)[date]
+        val remote = remoteHolidaysByDate[date]
+        if (builtIn.isNullOrEmpty() && remote.isNullOrEmpty()) return emptyList()
+        val all = when {
+            remote.isNullOrEmpty() -> builtIn!!
+            builtIn.isNullOrEmpty() -> remote
+            else -> builtIn + remote
+        }
         return all.filter { item ->
             when (item.category) {
                 HolidayCategory.CZECH -> settings.enableCzechHolidays
@@ -101,12 +106,13 @@ object HolidayCalculator {
     }
 
     fun isPaidHoliday(date: LocalDate, settings: AppSettings): Boolean {
-        val builtIn = getAllHolidaysForYear(date.year)[date].orEmpty()
-        val remote = remoteHolidaysByDate[date].orEmpty()
-        val all = if (remote.isEmpty()) builtIn else builtIn + remote
-        if (all.isEmpty()) return false
+        val builtIn = getAllHolidaysForYear(date.year)[date]
+        val remote = remoteHolidaysByDate[date]
+        if (builtIn.isNullOrEmpty() && remote.isNullOrEmpty()) return false
         return when (settings.holidayRateScope) {
-            HolidayRateScope.CZECH_ONLY -> all.any { it.category == HolidayCategory.CZECH }
+            HolidayRateScope.CZECH_ONLY ->
+                (builtIn != null && builtIn.any { it.category == HolidayCategory.CZECH }) ||
+                    (remote != null && remote.any { it.category == HolidayCategory.CZECH })
             HolidayRateScope.ALL_ENABLED -> getEnabledHolidaysForDate(date, settings).isNotEmpty()
         }
     }

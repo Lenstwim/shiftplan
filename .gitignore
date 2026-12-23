@@ -23,3 +23,7 @@ debug.keystore
 *.keystore
 .idea/
 .aistudio/
+release_assets/
+prev_apks/
+release-signing/
+*.pem

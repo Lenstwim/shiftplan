@@ -172,15 +172,34 @@ fun UpdateHostDialog(
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(
-                                        if (state.isMandatory) R.string.update_mandatory_title
-                                        else R.string.update_available_title
-                                    ),
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            if (state.isMandatory) R.string.update_mandatory_title
+                                            else R.string.update_available_title
+                                        ),
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    if (state.isPreview) {
+                                        Surface(
+                                            color = BrandPrimary.copy(alpha = 0.25f),
+                                            shape = RoundedCornerShape(6.dp),
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.update_preview_badge),
+                                                color = Color.White,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            )
+                                        }
+                                    }
+                                }
                                 Text(
                                     text = "${BuildConfig.VERSION_NAME} → ${state.manifest.latestVersionName}",
                                     color = Color.White.copy(alpha = 0.8f),
@@ -453,6 +472,12 @@ fun UpdateHostDialog(
                 UpdateErrorKind.INVALID_MANIFEST -> context.getString(R.string.update_error_manifest)
                 UpdateErrorKind.HASH_MISMATCH -> context.getString(R.string.update_error_hash)
                 UpdateErrorKind.INSTALL_FAILED -> context.getString(R.string.update_error_install)
+                UpdateErrorKind.SIGNATURE_MISMATCH -> context.getString(R.string.update_error_signature)
+                UpdateErrorKind.DOWNGRADE_BLOCKED -> context.getString(R.string.update_error_downgrade)
+                UpdateErrorKind.UNTRUSTED_SIGNATURE -> context.getString(R.string.update_error_untrusted_sig)
+                UpdateErrorKind.KEY_NOT_CONFIGURED -> context.getString(R.string.update_error_key_not_set)
+                UpdateErrorKind.ROLLBACK_BLOCKED -> context.getString(R.string.update_error_rollback)
+                UpdateErrorKind.HOST_BLOCKED -> context.getString(R.string.update_error_host_blocked)
                 UpdateErrorKind.NETWORK -> context.getString(R.string.update_error_network, state.detail)
             }
             AlertDialog(
@@ -494,63 +519,4 @@ fun UpdateHostDialog(
             )
         }
     }
-}
-
-@Composable
-fun UpdateSourceConfigDialog(
-    initialUrl: String,
-    onDismiss: () -> Unit,
-    onSave: (String) -> Unit,
-) {
-    var urlText by remember(initialUrl) { mutableStateOf(initialUrl) }
-    val normalizedPreview = remember(urlText) { UpdatePlanner.normalizeManifestUrl(urlText) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.update_source_dialog_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = stringResource(R.string.update_source_dialog_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedTextField(
-                    value = urlText,
-                    onValueChange = { urlText = it },
-                    label = { Text(stringResource(R.string.update_source_input_label)) },
-                    placeholder = { Text("https://github.com/user/shiftplan") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("update_source_url_input"),
-                )
-                if (normalizedPreview.isNotBlank() && normalizedPreview != urlText.trim()) {
-                    Text(
-                        text = normalizedPreview,
-                        fontSize = 11.sp,
-                        color = BrandPrimary,
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSave(urlText) },
-                colors = ButtonDefaults.buttonColors(containerColor = BrandPrimary),
-                modifier = Modifier.height(48.dp),
-            ) {
-                Text(stringResource(R.string.action_save))
-            }
-        },
-        dismissButton = {
-            OutlinedButton(
-                onClick = onDismiss,
-                modifier = Modifier.height(48.dp),
-            ) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        },
-    )
 }
