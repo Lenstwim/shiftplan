@@ -332,6 +332,10 @@ def main() -> int:
             if args.build_type == "release":
                 build_env = resolve_signing_env(root, args.keystore)
             built_apk = build_apk(root, args.build_type, build_env)
+            # Release the Gradle daemon immediately so it doesn't keep gigabytes of RAM occupied
+            gradlew = root / ("gradlew.bat" if os.name == "nt" else "gradlew")
+            if gradlew.is_file():
+                subprocess.run([str(gradlew), "--stop"], cwd=str(root), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except (RuntimeError, subprocess.CalledProcessError) as exc:
             print(f"Build error: {exc}", file=sys.stderr)
             return 1

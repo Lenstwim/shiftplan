@@ -115,7 +115,7 @@ class CloudBackupManager(
 
             val useEncryption = cfg.encryptEnabled && !storedPassphrase.isNullOrEmpty()
             val payloadBytes = if (useEncryption) {
-                encryptBytes(rawZip, storedPassphrase!!)
+                encryptBytes(rawZip, storedPassphrase)
             } else {
                 rawZip
             }

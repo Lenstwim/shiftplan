@@ -130,8 +130,9 @@ def create_spdf_patch(old_data: bytes, new_data: bytes, block_size: int = 256) -
                             match_len += step
                         else:
                             # Fine-grained byte extension inside differing chunk
+                            base = match_len
                             for i in range(step):
-                                if old_data[cand + match_len + i] == new_data[pos + match_len + i]:
+                                if old_data[cand + base + i] == new_data[pos + base + i]:
                                     match_len += 1
                                 else:
                                     break
@@ -194,9 +195,9 @@ def verify_spdf_patch(old_data: bytes, patch_bytes: bytes, expected_new_data: by
 
     if len(reconstructed) != expected_size:
         raise ValueError(f"Size mismatch: {len(reconstructed)} != {expected_size}")
-    if sha256_bytes(bytes(reconstructed)) != expected_hash:
+    if sha256_bytes(reconstructed) != expected_hash:
         raise ValueError("SHA-256 mismatch against header")
-    if bytes(reconstructed) != expected_new_data:
+    if reconstructed != expected_new_data:
         raise ValueError("Reconstructed bytes differ from new APK")
 
 
