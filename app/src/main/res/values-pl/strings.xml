@@ -1,0 +1,305 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ShiftPlan</string>
+
+    <!-- Main navigation -->
+    <string name="tab_month">Miesiąc</string>
+    <string name="tab_stats">Statystyka</string>
+    <string name="tab_overview">Przegląd</string>
+    <string name="nav_settings">Ustawienia</string>
+    <string name="nav_sync">Synchronizacja</string>
+    <string name="action_back">Wstecz</string>
+    <string name="action_close">Zamknij</string>
+    <string name="action_save">Zapisz</string>
+    <string name="action_cancel">Anuluj</string>
+    <string name="action_delete">Usuń</string>
+    <string name="action_apply">Zastosuj</string>
+    <string name="action_undo">Cofnij</string>
+    <string name="action_today">Dziś</string>
+    <string name="action_prev">Poprzedni</string>
+    <string name="action_next">Następny</string>
+    <string name="action_edit">Edytuj</string>
+    <string name="action_add">Dodaj</string>
+    <string name="action_clear">Wymaż</string>
+    <string name="action_copy">Kopiuj</string>
+    <string name="action_cut">Wytnij</string>
+    <string name="action_paste">Wklej</string>
+    <string name="action_repeat">Powtórz</string>
+    <string name="action_done">Gotowe</string>
+    <string name="action_share">Udostępnij</string>
+    <string name="action_ok">OK</string>
+
+    <!-- Month bottom bar modes -->
+    <string name="mode_fill">Wypełnij</string>
+    <string name="mode_edit">Edytuj</string>
+    <string name="mode_shifts">Statusy</string>
+    <string name="fill_hint">Wybierz godziny lub status i dotknij dnia</string>
+    <string name="fill_erase">Wymaż</string>
+    <string name="edit_select_range">Wybierz początek i koniec zakresu</string>
+    <string name="edit_from">OD</string>
+    <string name="edit_to">DO</string>
+    <string name="edit_assign_shift">Przypisz zmianę</string>
+    <string name="edit_template_mon_fri">Pn–Pt (8h)</string>
+    <string name="edit_template_2_2">2 na 2</string>
+    <string name="edit_repeat_pattern">Powtórz wzór</string>
+    <string name="edit_copied_days">Skopiowano dni: %1$d</string>
+    <string name="edit_selected_days">Wybrano dni: %1$d</string>
+    <string name="edit_saved">Zapisano zmiany</string>
+    <string name="edit_no_changes">Brak zmian</string>
+    <string name="edit_pattern_empty">Najpierw skopiuj zakres</string>
+
+    <!-- Weekdays -->
+    <string name="wd_mon">Pn</string>
+    <string name="wd_tue">Wt</string>
+    <string name="wd_wed">Śr</string>
+    <string name="wd_thu">Cz</string>
+    <string name="wd_fri">Pt</string>
+    <string name="wd_sat">So</string>
+    <string name="wd_sun">Nd</string>
+
+    <!-- Default shift types -->
+    <string name="shift_morning">Rano</string>
+    <string name="shift_afternoon">Popołudnie</string>
+    <string name="shift_night">Noc</string>
+    <string name="shift_day_off">Wolne</string>
+    <string name="shift_sick">Chorobowe</string>
+    <string name="shift_vacation">Urlop</string>
+    <string name="shift_birthday">Urodziny</string>
+    <string name="shift_holiday">Święto</string>
+    <string name="shift_none">Praca</string>
+    <string name="shift_other">Inne</string>
+    <string name="shift_short_day_off">Wolne</string>
+    <string name="shift_short_sick">Chor.</string>
+    <string name="shift_short_vacation">Urlop</string>
+    <string name="shift_short_other">Inne</string>
+
+    <!-- Shift editor -->
+    <string name="shifts_title">Statusy dni</string>
+    <string name="shift_new">Nowy status</string>
+    <string name="shift_edit">Edytuj status</string>
+    <string name="shift_short_code">Kod (do 4 znaków)</string>
+    <string name="shift_name">Nazwa</string>
+    <string name="shift_color">Kolor</string>
+    <string name="shift_icon">Ikona</string>
+    <string name="shift_start_time">Początek</string>
+    <string name="shift_end_time">Koniec</string>
+    <string name="shift_break_minutes">Przerwa (min)</string>
+    <string name="shift_is_paid">Zmiana płatna</string>
+    <string name="shift_hours_format">%1$.1f h</string>
+    <string name="shift_overnight">Przez północ</string>
+    <string name="shift_delete_confirm">Usunąć status „%1$s”? Dni z tym statusem będą puste.</string>
+    <string name="shift_validation_error">Wpisz nazwę</string>
+
+    <!-- Day details sheet -->
+    <string name="day_holidays">Święta w tym dniu</string>
+    <string name="day_shift">Zmiana</string>
+    <string name="day_earnings">Zarobek za dzień</string>
+    <string name="day_rate_regular">Stawka zwykła</string>
+    <string name="day_rate_weekend">Stawka weekendowa</string>
+    <string name="day_rate_holiday">Stawka świąteczna</string>
+    <string name="day_bonus_czk">Premia dzienna (CZK)</string>
+    <string name="day_note">Notatka</string>
+    <string name="day_note_hint">Dodaj krótką notatkę…</string>
+    <string name="day_reminder">Przypomnienie</string>
+    <string name="day_reminder_enable">Włącz przypomnienie</string>
+    <string name="day_reminder_time">Godzina</string>
+    <string name="day_reminder_text">Tekst przypomnienia</string>
+    <string name="day_reminder_default_text">Zmiana: %1$s</string>
+    <string name="day_reminder_permission_denied">Brak uprawnień do powiadomień</string>
+    <string name="day_reminder_exact_fallback">Przypomnienie zaplanowane (przybliżony czas)</string>
+    <string name="day_photo">Zdjęcie</string>
+    <string name="day_photo_camera">Aparat</string>
+    <string name="day_photo_gallery">Galeria</string>
+    <string name="day_photo_delete">Usuń zdjęcie</string>
+    <string name="day_photo_fullscreen">Podgląd zdjęcia</string>
+    <string name="day_photo_error">Nie udało się zapisać zdjęcia</string>
+    <string name="day_photo_desc">Zdjęcie zmiany</string>
+    <string name="day_saved">Dzień zapisany</string>
+    <string name="notification_channel_name">Przypomnienia o zmianach</string>
+    <string name="notification_channel_desc">Powiadomienia o zaplanowanych zmianach</string>
+    <string name="notification_title">ShiftPlan — Przypomnienie</string>
+
+    <!-- Stats screen -->
+    <string name="stats_day">Dzień</string>
+    <string name="stats_week">Tydzień</string>
+    <string name="stats_month">Miesiąc</string>
+    <string name="stats_year">Rok</string>
+    <string name="stats_range">Zakres</string>
+    <string name="stats_monthly_bonus">Premia miesięczna (CZK)</string>
+    <string name="stats_monthly_bonus_note">Komentarz do premii</string>
+    <string name="stats_table_shift">Typ</string>
+    <string name="stats_table_count">Szt.</string>
+    <string name="stats_table_hours">Godz.</string>
+    <string name="stats_table_amount">CZK</string>
+    <string name="stats_empty">Brak zmian w wybranym okresie</string>
+    <string name="stats_summary_title">Podsumowanie okresu</string>
+    <string name="stats_total_hours">Razem godzin</string>
+    <string name="stats_hours_breakdown">Zwyk.: %1$.1f · Wknd: %2$.1f · Święta: %3$.1f</string>
+    <string name="stats_gross_shifts">Za zmiany (brutto)</string>
+    <string name="stats_bonuses">Premie (dzienne + miesięczne)</string>
+    <string name="stats_gross_total">Brutto razem</string>
+    <string name="stats_tax">Podatki i potrącenia</string>
+    <string name="stats_net_title">Netto („na rękę”)</string>
+    <string name="stats_total_shifts">Razem zmian</string>
+    <string name="stats_period_range">%1$s — %2$s</string>
+
+    <!-- Overview screen -->
+    <string name="overview_year_summary">Podsumowanie roku %1$d</string>
+    <string name="overview_tap_hint">Dotknij miesiąca, aby go otworzyć</string>
+    <string name="overview_shifts_count">Zmian: %1$d</string>
+    <string name="overview_hours_count">Godzin: %1$.1f</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">Ustawienia</string>
+    <string name="settings_language">Język aplikacji</string>
+    <string name="lang_auto">Auto (system)</string>
+    <string name="lang_uk">Українська</string>
+    <string name="lang_ru">Русский</string>
+    <string name="lang_en">English</string>
+    <string name="lang_cs">Čeština</string>
+    <string name="lang_pl">Polski</string>
+
+    <string name="settings_salary_section">Wynagrodzenie i podatki</string>
+    <string name="settings_base_rate">Stawka bazowa (CZK/h)</string>
+    <string name="settings_weekend_rate">Stawka weekendowa (So/Nd)</string>
+    <string name="settings_holiday_rate">Stawka świąteczna</string>
+    <string name="settings_mode_multiplier">Mnożnik</string>
+    <string name="settings_mode_fixed">Stała (CZK/h)</string>
+    <string name="settings_multiplier_value">Mnożnik (np. 1.5)</string>
+    <string name="settings_fixed_value">Stawka (CZK/h)</string>
+    <string name="settings_holiday_scope">Płatne święta</string>
+    <string name="settings_scope_czech">Tylko czeskie</string>
+    <string name="settings_scope_all">Wszystkie włączone</string>
+    <string name="settings_tax_percent">Podatek (%)</string>
+    <string name="settings_tax_fixed">Stałe potrącenie / mies. (CZK)</string>
+    <string name="settings_tax_credit">Ulga podatkowa / mies. (CZK)</string>
+
+    <string name="settings_currency_section">Waluty i kursy</string>
+    <string name="settings_show_currencies">Pokaż waluty</string>
+    <string name="settings_rates_updated">Zaktualizowano: %1$s</string>
+    <string name="settings_rates_default">Domyślne kursy (offline)</string>
+    <string name="settings_rates_manual">Zablokowano ręcznie</string>
+    <string name="settings_rates_refresh">Aktualizuj kursy teraz</string>
+    <string name="settings_rates_refreshing">Aktualizacja…</string>
+    <string name="settings_rates_success">Kursy zaktualizowane (%1$s)</string>
+    <string name="settings_rates_error">Offline. Używane są zapisane kursy</string>
+    <string name="settings_rates_save_manual">Zapisz kursy ręcznie</string>
+    <string name="settings_rates_lock">Zablokuj ręczne kursy</string>
+    <string name="settings_rate_label">1 CZK = %1$s</string>
+
+    <string name="settings_holidays_section">Święta (offline)</string>
+    <string name="settings_holiday_cz">Czeskie święta państwowe</string>
+    <string name="settings_holiday_ua">Ukraińskie święta państwowe</string>
+    <string name="settings_holiday_church">Święta kościelne (PCU/UGCC)</string>
+
+    <string name="settings_tools_section">Eksport, synchronizacja i kopie</string>
+    <string name="settings_export_pdf">Eksportuj bieżący miesiąc do PDF</string>
+    <string name="settings_google_calendar">Synchronizacja z Google Kalendarzem</string>
+    <string name="settings_backup_export">Eksportuj kopię (ZIP)</string>
+    <string name="settings_backup_import">Przywróć z kopii (ZIP)</string>
+    <string name="backup_export_success">Kopia zapasowa zapisana</string>
+    <string name="backup_import_success">Przywrócono (%1$d zmian, %2$d dni)</string>
+    <string name="backup_error">Błąd kopii: %1$s</string>
+    <string name="pdf_export_error">Błąd PDF: %1$s</string>
+
+    <!-- Calendar sync sheet -->
+    <string name="sync_title">Google Kalendarz</string>
+    <string name="sync_permission_needed">Zezwól na dostęp do kalendarza, aby importować i eksportować zmiany</string>
+    <string name="sync_grant_permission">Zezwól</string>
+    <string name="sync_select_calendar">Wybierz kalendarz</string>
+    <string name="sync_no_calendars">Nie znaleziono kalendarzy</string>
+    <string name="sync_export_month">Eksportuj miesiąc do kalendarza</string>
+    <string name="sync_import_month">Importuj miesiąc z kalendarza</string>
+    <string name="sync_export_done">Wyeksportowano wydarzeń: %1$d</string>
+    <string name="sync_import_done">Zaimportowano dni: %1$d</string>
+    <string name="sync_error">Błąd synchronizacji: %1$s</string>
+
+    <!-- Currencies -->
+    <string name="currency_czk">CZK</string>
+    <string name="currency_uah">UAH</string>
+    <string name="currency_usd">USD</string>
+    <string name="currency_eur">EUR</string>
+    <string name="currency_pln">PLN</string>
+
+    <!-- Holiday tags -->
+    <string name="holiday_tag_cz">CZ</string>
+    <string name="holiday_tag_ua">UA</string>
+    <string name="holiday_tag_church">Kośc.</string>
+
+    <!-- Czech holidays -->
+    <string name="hol_cz_new_year">Nowy Rok (CZ)</string>
+    <string name="hol_cz_good_friday">Wielki Piątek (CZ)</string>
+    <string name="hol_cz_easter_monday">Poniedziałek Wielkanocny (CZ)</string>
+    <string name="hol_cz_labour">Święto Pracy (CZ)</string>
+    <string name="hol_cz_victory">Dzień Zwycięstwa (CZ)</string>
+    <string name="hol_cz_cyril">Cyryla i Metodego (CZ)</string>
+    <string name="hol_cz_hus">Dzień Jana Husa (CZ)</string>
+    <string name="hol_cz_wenceslas">Dzień Państwowości Czeskiej (CZ)</string>
+    <string name="hol_cz_independence">Dzień Niepodległości Czechosłowacji (CZ)</string>
+    <string name="hol_cz_freedom">Dzień Walki o Wolność (CZ)</string>
+    <string name="hol_cz_christmas_eve">Wigilia (CZ)</string>
+    <string name="hol_cz_christmas_1">Boże Narodzenie, 1. dzień (CZ)</string>
+    <string name="hol_cz_christmas_2">Boże Narodzenie, 2. dzień (CZ)</string>
+
+    <!-- Ukrainian holidays -->
+    <string name="hol_ua_new_year">Nowy Rok (UA)</string>
+    <string name="hol_ua_women">Dzień Kobiet (UA)</string>
+    <string name="hol_ua_easter">Wielkanoc (UA)</string>
+    <string name="hol_ua_labour">Święto Pracy (UA)</string>
+    <string name="hol_ua_victory">Dzień Pamięci i Zwycięstwa (UA)</string>
+    <string name="hol_ua_trinity">Zesłanie Ducha Świętego (UA)</string>
+    <string name="hol_ua_constitution">Dzień Konstytucji (UA)</string>
+    <string name="hol_ua_statehood">Dzień Państwowości Ukraińskiej (UA)</string>
+    <string name="hol_ua_independence">Dzień Niepodległości (UA)</string>
+    <string name="hol_ua_defenders">Dzień Obrońców Ukrainy (UA)</string>
+    <string name="hol_ua_christmas">Boże Narodzenie (UA)</string>
+
+    <!-- Church holidays (New Julian) -->
+    <string name="hol_ch_epiphany">Objawienie Pańskie</string>
+    <string name="hol_ch_presentation">Ofiarowanie Pańskie</string>
+    <string name="hol_ch_annunciation">Zwiastowanie</string>
+    <string name="hol_ch_palm_sunday">Niedziela Palmowa</string>
+    <string name="hol_ch_easter">Wielkanoc prawosławna</string>
+    <string name="hol_ch_ascension">Wniebowstąpienie Pańskie</string>
+    <string name="hol_ch_pentecost">Pięćdziesiątnica</string>
+    <string name="hol_ch_transfiguration">Przemienienie Pańskie</string>
+    <string name="hol_ch_dormition">Zaśnięcie Bogurodzicy</string>
+    <string name="hol_ch_nativity_mary">Narodzenie Bogurodzicy</string>
+    <string name="hol_ch_exaltation">Podwyższenie Krzyża</string>
+    <string name="hol_ch_pokrova">Opieka Bogurodzicy</string>
+    <string name="hol_ch_entry_mary">Wprowadzenie do Świątyni</string>
+    <string name="hol_ch_nicholas">Św. Mikołaja</string>
+    <string name="hol_ch_christmas">Boże Narodzenie</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_holiday_indicator">Święto</string>
+    <string name="cd_reminder_indicator">Przypomnienie</string>
+    <string name="cd_photo_indicator">Ma zdjęcie</string>
+    <string name="cd_bonus_indicator">Ma premię</string>
+
+    <!-- Shifter visual layout labels -->
+    <string name="edit_exit_editor">Wyjdź z edytora</string>
+    <string name="edit_erase_short">Wymaż</string>
+    <string name="edit_assign_section">Przypisz</string>
+    <string name="edit_repeat_section">Powtórz wybrany zakres</string>
+    <string name="edit_actions_section">Edytuj</string>
+    <string name="edit_open_dialog">Akcje zakresu</string>
+    <string name="shifts_available">Statusy dni</string>
+    <string name="shifts_create_new">Dodaj status</string>
+    <string name="menu_title">Menu</string>
+    <string name="menu_config">Konfiguracja</string>
+    <string name="menu_pdf_export">Udostępnij PDF</string>
+    <string name="menu_backup_zip">Kopia zapasowa (ZIP)</string>
+    <string name="menu_google_calendar">Google Kalendarz</string>
+    <string name="stats_total_line">Razem: %1$s h · Dni: %2$d</string>
+    <string name="overview_year_stats">Statystyka roczna</string>
+    <string name="day_rate_czk">Stawka (CZK/h)</string>
+    <string name="day_bonus_short">Premia (CZK)</string>
+    <string name="day_worked_hours">Przepracowane godziny</string>
+    <string name="day_worked_hours_hint">Np. 8 lub 7.5</string>
+    <string name="day_hours_short_unit">h</string>
+    <string name="stats_worked_label">Przepracowano</string>
+    <string name="day_status_label">Status dnia</string>
+    <string name="shift_work_hours">Dzień pracy</string>
+    <string name="edit_assign_hours">Godziny pracy</string>
+</resources>

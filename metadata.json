@@ -1,0 +1,6 @@
+{
+  "name": "ShiftPlan",
+  "description": "Work shift calendar, salary calculator with taxes & multi-currency rates (CZK, UAH, USD, EUR, PLN), offline CZ/UA/Church holidays, reminders, photos, PDF export, ZIP backup, and Google Calendar sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

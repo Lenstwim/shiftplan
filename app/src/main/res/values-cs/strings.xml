@@ -1,0 +1,305 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ShiftPlan</string>
+
+    <!-- Main navigation -->
+    <string name="tab_month">Měsíc</string>
+    <string name="tab_stats">Statistika</string>
+    <string name="tab_overview">Přehled</string>
+    <string name="nav_settings">Nastavení</string>
+    <string name="nav_sync">Synchronizace</string>
+    <string name="action_back">Zpět</string>
+    <string name="action_close">Zavřít</string>
+    <string name="action_save">Uložit</string>
+    <string name="action_cancel">Zrušit</string>
+    <string name="action_delete">Smazat</string>
+    <string name="action_apply">Použít</string>
+    <string name="action_undo">Zpět</string>
+    <string name="action_today">Dnes</string>
+    <string name="action_prev">Předchozí</string>
+    <string name="action_next">Další</string>
+    <string name="action_edit">Upravit</string>
+    <string name="action_add">Přidat</string>
+    <string name="action_clear">Vymazat</string>
+    <string name="action_copy">Kopírovat</string>
+    <string name="action_cut">Vyjmout</string>
+    <string name="action_paste">Vložit</string>
+    <string name="action_repeat">Opakovat</string>
+    <string name="action_done">Hotovo</string>
+    <string name="action_share">Sdílet</string>
+    <string name="action_ok">OK</string>
+
+    <!-- Month bottom bar modes -->
+    <string name="mode_fill">Vyplnit</string>
+    <string name="mode_edit">Upravit</string>
+    <string name="mode_shifts">Stavy</string>
+    <string name="fill_hint">Vyberte hodiny nebo stav a klepněte na den</string>
+    <string name="fill_erase">Vymazat</string>
+    <string name="edit_select_range">Vyberte začátek a konec rozsahu</string>
+    <string name="edit_from">OD</string>
+    <string name="edit_to">DO</string>
+    <string name="edit_assign_shift">Přiřadit směnu</string>
+    <string name="edit_template_mon_fri">Po–Pá (8h)</string>
+    <string name="edit_template_2_2">2 na 2</string>
+    <string name="edit_repeat_pattern">Opakovat šablonu</string>
+    <string name="edit_copied_days">Zkopírováno dní: %1$d</string>
+    <string name="edit_selected_days">Vybráno dní: %1$d</string>
+    <string name="edit_saved">Změny uloženy</string>
+    <string name="edit_no_changes">Žádné změny</string>
+    <string name="edit_pattern_empty">Nejprve zkopírujte rozsah</string>
+
+    <!-- Weekdays -->
+    <string name="wd_mon">Po</string>
+    <string name="wd_tue">Út</string>
+    <string name="wd_wed">St</string>
+    <string name="wd_thu">Čt</string>
+    <string name="wd_fri">Pá</string>
+    <string name="wd_sat">So</string>
+    <string name="wd_sun">Ne</string>
+
+    <!-- Default shift types -->
+    <string name="shift_morning">Ranní</string>
+    <string name="shift_afternoon">Odpolední</string>
+    <string name="shift_night">Noční</string>
+    <string name="shift_day_off">Volno</string>
+    <string name="shift_sick">Nemocenská</string>
+    <string name="shift_vacation">Dovolená</string>
+    <string name="shift_birthday">Narozeniny</string>
+    <string name="shift_holiday">Svátek</string>
+    <string name="shift_none">Práce</string>
+    <string name="shift_other">Jiné</string>
+    <string name="shift_short_day_off">Volno</string>
+    <string name="shift_short_sick">Nemoc</string>
+    <string name="shift_short_vacation">Dovol.</string>
+    <string name="shift_short_other">Jiné</string>
+
+    <!-- Shift editor -->
+    <string name="shifts_title">Stavy dnů</string>
+    <string name="shift_new">Nový stav</string>
+    <string name="shift_edit">Upravit stav</string>
+    <string name="shift_short_code">Kód (max. 4 znaky)</string>
+    <string name="shift_name">Název</string>
+    <string name="shift_color">Barva</string>
+    <string name="shift_icon">Ikona</string>
+    <string name="shift_start_time">Začátek</string>
+    <string name="shift_end_time">Konec</string>
+    <string name="shift_break_minutes">Přestávka (min)</string>
+    <string name="shift_is_paid">Placená směna</string>
+    <string name="shift_hours_format">%1$.1f h</string>
+    <string name="shift_overnight">Přes půlnoc</string>
+    <string name="shift_delete_confirm">Smazat stav „%1$s“? Dny s tímto stavem zůstanou prázdné.</string>
+    <string name="shift_validation_error">Zadejte název</string>
+
+    <!-- Day details sheet -->
+    <string name="day_holidays">Svátky v tento den</string>
+    <string name="day_shift">Směna</string>
+    <string name="day_earnings">Denní výdělek</string>
+    <string name="day_rate_regular">Běžná sazba</string>
+    <string name="day_rate_weekend">Víkendová sazba</string>
+    <string name="day_rate_holiday">Sváteční sazba</string>
+    <string name="day_bonus_czk">Denní prémie (CZK)</string>
+    <string name="day_note">Poznámka</string>
+    <string name="day_note_hint">Přidejte krátkou poznámku…</string>
+    <string name="day_reminder">Připomínka</string>
+    <string name="day_reminder_enable">Zapnout připomínku</string>
+    <string name="day_reminder_time">Čas</string>
+    <string name="day_reminder_text">Text připomínky</string>
+    <string name="day_reminder_default_text">Směna: %1$s</string>
+    <string name="day_reminder_permission_denied">Oprávnění k oznámením nebylo uděleno</string>
+    <string name="day_reminder_exact_fallback">Připomínka naplánována (přibližný čas)</string>
+    <string name="day_photo">Foto</string>
+    <string name="day_photo_camera">Fotoaparát</string>
+    <string name="day_photo_gallery">Galerie</string>
+    <string name="day_photo_delete">Smazat foto</string>
+    <string name="day_photo_fullscreen">Náhled fotky</string>
+    <string name="day_photo_error">Nepodařilo se uložit fotku</string>
+    <string name="day_photo_desc">Foto směny</string>
+    <string name="day_saved">Den uložen</string>
+    <string name="notification_channel_name">Připomínky směn</string>
+    <string name="notification_channel_desc">Upozornění na plánované pracovní směny</string>
+    <string name="notification_title">ShiftPlan — Připomínka</string>
+
+    <!-- Stats screen -->
+    <string name="stats_day">Den</string>
+    <string name="stats_week">Týden</string>
+    <string name="stats_month">Měsíc</string>
+    <string name="stats_year">Rok</string>
+    <string name="stats_range">Období</string>
+    <string name="stats_monthly_bonus">Měsíční prémie (CZK)</string>
+    <string name="stats_monthly_bonus_note">Poznámka k prémii</string>
+    <string name="stats_table_shift">Typ</string>
+    <string name="stats_table_count">Počet</string>
+    <string name="stats_table_hours">Hod.</string>
+    <string name="stats_table_amount">CZK</string>
+    <string name="stats_empty">Žádné směny za vybrané období</string>
+    <string name="stats_summary_title">Souhrn za období</string>
+    <string name="stats_total_hours">Celkem hodin</string>
+    <string name="stats_hours_breakdown">Běžné: %1$.1f · Vík.: %2$.1f · Svát.: %3$.1f</string>
+    <string name="stats_gross_shifts">Za směny (hrubá)</string>
+    <string name="stats_bonuses">Prémie (denní + měsíční)</string>
+    <string name="stats_gross_total">Hrubá celkem</string>
+    <string name="stats_tax">Daně a srážky</string>
+    <string name="stats_net_title">Čistá mzda</string>
+    <string name="stats_total_shifts">Celkem směn</string>
+    <string name="stats_period_range">%1$s — %2$s</string>
+
+    <!-- Overview screen -->
+    <string name="overview_year_summary">Souhrn za rok %1$d</string>
+    <string name="overview_tap_hint">Klepněte na měsíc pro otevření</string>
+    <string name="overview_shifts_count">Směn: %1$d</string>
+    <string name="overview_hours_count">Hodin: %1$.1f</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">Nastavení</string>
+    <string name="settings_language">Jazyk aplikace</string>
+    <string name="lang_auto">Auto (systém)</string>
+    <string name="lang_uk">Українська</string>
+    <string name="lang_ru">Русский</string>
+    <string name="lang_en">English</string>
+    <string name="lang_cs">Čeština</string>
+    <string name="lang_pl">Polski</string>
+
+    <string name="settings_salary_section">Mzda a daně</string>
+    <string name="settings_base_rate">Základní sazba (CZK/h)</string>
+    <string name="settings_weekend_rate">Víkendová sazba (So/Ne)</string>
+    <string name="settings_holiday_rate">Sváteční sazba</string>
+    <string name="settings_mode_multiplier">Násobič</string>
+    <string name="settings_mode_fixed">Pevná (CZK/h)</string>
+    <string name="settings_multiplier_value">Násobič (např. 1.5)</string>
+    <string name="settings_fixed_value">Sazba (CZK/h)</string>
+    <string name="settings_holiday_scope">Placené svátky</string>
+    <string name="settings_scope_czech">Pouze české</string>
+    <string name="settings_scope_all">Všechny zapnuté</string>
+    <string name="settings_tax_percent">Daň (%)</string>
+    <string name="settings_tax_fixed">Pevná srážka / měs. (CZK)</string>
+    <string name="settings_tax_credit">Sleva na dani / měs. (CZK)</string>
+
+    <string name="settings_currency_section">Měny a kurzy</string>
+    <string name="settings_show_currencies">Zobrazit měny</string>
+    <string name="settings_rates_updated">Aktualizováno: %1$s</string>
+    <string name="settings_rates_default">Výchozí kurzy (offline)</string>
+    <string name="settings_rates_manual">Zamčeno ručně</string>
+    <string name="settings_rates_refresh">Aktualizovat kurzy nyní</string>
+    <string name="settings_rates_refreshing">Aktualizace…</string>
+    <string name="settings_rates_success">Kurzy aktualizovány (%1$s)</string>
+    <string name="settings_rates_error">Offline. Používají se uložené kurzy</string>
+    <string name="settings_rates_save_manual">Uložit ruční kurzy</string>
+    <string name="settings_rates_lock">Zamknout ruční kurzy</string>
+    <string name="settings_rate_label">1 CZK = %1$s</string>
+
+    <string name="settings_holidays_section">Svátky (offline)</string>
+    <string name="settings_holiday_cz">České státní svátky</string>
+    <string name="settings_holiday_ua">Ukrajinské státní svátky</string>
+    <string name="settings_holiday_church">Církevní svátky (PCU/UGCC)</string>
+
+    <string name="settings_tools_section">Export, synchronizace a zálohy</string>
+    <string name="settings_export_pdf">Exportovat aktuální měsíc do PDF</string>
+    <string name="settings_google_calendar">Synchronizace s Google Kalendářem</string>
+    <string name="settings_backup_export">Export zálohy (ZIP)</string>
+    <string name="settings_backup_import">Obnovit ze zálohy (ZIP)</string>
+    <string name="backup_export_success">Záloha uložena</string>
+    <string name="backup_import_success">Obnoveno (%1$d směn, %2$d dní)</string>
+    <string name="backup_error">Chyba zálohy: %1$s</string>
+    <string name="pdf_export_error">Chyba PDF: %1$s</string>
+
+    <!-- Calendar sync sheet -->
+    <string name="sync_title">Google Kalendář</string>
+    <string name="sync_permission_needed">Povolte přístup ke kalendáři pro import a export směn</string>
+    <string name="sync_grant_permission">Povolit přístup</string>
+    <string name="sync_select_calendar">Vyberte kalendář</string>
+    <string name="sync_no_calendars">Žádné kalendáře nenalezeny</string>
+    <string name="sync_export_month">Exportovat měsíc do kalendáře</string>
+    <string name="sync_import_month">Importovat měsíc z kalendáře</string>
+    <string name="sync_export_done">Exportováno událostí: %1$d</string>
+    <string name="sync_import_done">Importováno dní: %1$d</string>
+    <string name="sync_error">Chyba synchronizace: %1$s</string>
+
+    <!-- Currencies -->
+    <string name="currency_czk">CZK</string>
+    <string name="currency_uah">UAH</string>
+    <string name="currency_usd">USD</string>
+    <string name="currency_eur">EUR</string>
+    <string name="currency_pln">PLN</string>
+
+    <!-- Holiday tags -->
+    <string name="holiday_tag_cz">CZ</string>
+    <string name="holiday_tag_ua">UA</string>
+    <string name="holiday_tag_church">Círk.</string>
+
+    <!-- Czech holidays -->
+    <string name="hol_cz_new_year">Nový rok (CZ)</string>
+    <string name="hol_cz_good_friday">Velký pátek (CZ)</string>
+    <string name="hol_cz_easter_monday">Velikonoční pondělí (CZ)</string>
+    <string name="hol_cz_labour">Svátek práce (CZ)</string>
+    <string name="hol_cz_victory">Den vítězství (CZ)</string>
+    <string name="hol_cz_cyril">Cyril a Metoděj (CZ)</string>
+    <string name="hol_cz_hus">Den upálení mistra Jana Husa (CZ)</string>
+    <string name="hol_cz_wenceslas">Den české státnosti (CZ)</string>
+    <string name="hol_cz_independence">Den vzniku samostatného ČSR (CZ)</string>
+    <string name="hol_cz_freedom">Den boje za svobodu a demokracii (CZ)</string>
+    <string name="hol_cz_christmas_eve">Štědrý den (CZ)</string>
+    <string name="hol_cz_christmas_1">1. svátek vánoční (CZ)</string>
+    <string name="hol_cz_christmas_2">2. svátek vánoční (CZ)</string>
+
+    <!-- Ukrainian holidays -->
+    <string name="hol_ua_new_year">Nový rok (UA)</string>
+    <string name="hol_ua_women">Mezinárodní den žen (UA)</string>
+    <string name="hol_ua_easter">Velikonoce (UA)</string>
+    <string name="hol_ua_labour">Svátek práce (UA)</string>
+    <string name="hol_ua_victory">Den památky a vítězství (UA)</string>
+    <string name="hol_ua_trinity">Svatodušní neděle (UA)</string>
+    <string name="hol_ua_constitution">Den ústavy (UA)</string>
+    <string name="hol_ua_statehood">Den ukrajinské státnosti (UA)</string>
+    <string name="hol_ua_independence">Den nezávislosti (UA)</string>
+    <string name="hol_ua_defenders">Den obránců Ukrajiny (UA)</string>
+    <string name="hol_ua_christmas">Vánoce (UA)</string>
+
+    <!-- Church holidays (New Julian) -->
+    <string name="hol_ch_epiphany">Křest Páně</string>
+    <string name="hol_ch_presentation">Uvedení Páně do chrámu</string>
+    <string name="hol_ch_annunciation">Zvěstování</string>
+    <string name="hol_ch_palm_sunday">Květná neděle</string>
+    <string name="hol_ch_easter">Pravoslavné Velikonoce</string>
+    <string name="hol_ch_ascension">Nanebevstoupení Páně</string>
+    <string name="hol_ch_pentecost">Letnice</string>
+    <string name="hol_ch_transfiguration">Proměnění Páně</string>
+    <string name="hol_ch_dormition">Zesnutí Bohorodičky</string>
+    <string name="hol_ch_nativity_mary">Narození Bohorodičky</string>
+    <string name="hol_ch_exaltation">Povýšení sv. Kříže</string>
+    <string name="hol_ch_pokrova">Ochrana Bohorodičky</string>
+    <string name="hol_ch_entry_mary">Uvedení Bohorodičky</string>
+    <string name="hol_ch_nicholas">Sv. Mikuláše</string>
+    <string name="hol_ch_christmas">Vánoce</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_holiday_indicator">Svátek</string>
+    <string name="cd_reminder_indicator">Připomínka</string>
+    <string name="cd_photo_indicator">Má foto</string>
+    <string name="cd_bonus_indicator">Má prémii</string>
+
+    <!-- Shifter visual layout labels -->
+    <string name="edit_exit_editor">Ukončit editor</string>
+    <string name="edit_erase_short">Smaz.</string>
+    <string name="edit_assign_section">Přiřadit</string>
+    <string name="edit_repeat_section">Opakovat vybraný rozsah</string>
+    <string name="edit_actions_section">Upravit</string>
+    <string name="edit_open_dialog">Akce rozsahu</string>
+    <string name="shifts_available">Stavy dnů</string>
+    <string name="shifts_create_new">Přidat stav</string>
+    <string name="menu_title">Menu</string>
+    <string name="menu_config">Konfigurace</string>
+    <string name="menu_pdf_export">Sdílet PDF</string>
+    <string name="menu_backup_zip">Záloha (ZIP)</string>
+    <string name="menu_google_calendar">Google Kalendář</string>
+    <string name="stats_total_line">Celkem: %1$s h · Dnů: %2$d</string>
+    <string name="overview_year_stats">Roční statistika</string>
+    <string name="day_rate_czk">Sazba (CZK/h)</string>
+    <string name="day_bonus_short">Prémie (CZK)</string>
+    <string name="day_worked_hours">Odpracováno hodin</string>
+    <string name="day_worked_hours_hint">Např. 8 nebo 7.5</string>
+    <string name="day_hours_short_unit">h</string>
+    <string name="stats_worked_label">Odpracováno</string>
+    <string name="day_status_label">Stav dne</string>
+    <string name="shift_work_hours">Pracovní den</string>
+    <string name="edit_assign_hours">Hodiny práce</string>
+</resources>

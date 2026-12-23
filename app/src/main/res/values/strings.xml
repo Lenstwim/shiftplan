@@ -1,0 +1,305 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ShiftPlan</string>
+
+    <!-- Main navigation -->
+    <string name="tab_month">Місяць</string>
+    <string name="tab_stats">Статистика</string>
+    <string name="tab_overview">Огляд</string>
+    <string name="nav_settings">Налаштування</string>
+    <string name="nav_sync">Синхронізація</string>
+    <string name="action_back">Назад</string>
+    <string name="action_close">Закрити</string>
+    <string name="action_save">Зберегти</string>
+    <string name="action_cancel">Скасувати</string>
+    <string name="action_delete">Видалити</string>
+    <string name="action_apply">Застосувати</string>
+    <string name="action_undo">Скасувати дію</string>
+    <string name="action_today">Сьогодні</string>
+    <string name="action_prev">Попередній</string>
+    <string name="action_next">Наступний</string>
+    <string name="action_edit">Змінити</string>
+    <string name="action_add">Додати</string>
+    <string name="action_clear">Стерти</string>
+    <string name="action_copy">Копіювати</string>
+    <string name="action_cut">Вирізати</string>
+    <string name="action_paste">Вставити</string>
+    <string name="action_repeat">Повторити</string>
+    <string name="action_done">Готово</string>
+    <string name="action_share">Поділитися</string>
+    <string name="action_ok">ОК</string>
+
+    <!-- Month bottom bar modes -->
+    <string name="mode_fill">Заповнити</string>
+    <string name="mode_edit">Змінити</string>
+    <string name="mode_shifts">Статуси</string>
+    <string name="fill_hint">Виберіть години або статус і торкніться дня</string>
+    <string name="fill_erase">Стерти</string>
+    <string name="edit_select_range">Виберіть початок і кінець діапазону</string>
+    <string name="edit_from">ВІД</string>
+    <string name="edit_to">ДО</string>
+    <string name="edit_assign_shift">Призначити зміну</string>
+    <string name="edit_template_mon_fri">Пн–Пт (8 г)</string>
+    <string name="edit_template_2_2">2 через 2</string>
+    <string name="edit_repeat_pattern">Повторити шаблон</string>
+    <string name="edit_copied_days">Скопійовано днів: %1$d</string>
+    <string name="edit_selected_days">Вибрано днів: %1$d</string>
+    <string name="edit_saved">Зміни збережено</string>
+    <string name="edit_no_changes">Немає змін</string>
+    <string name="edit_pattern_empty">Спочатку скопіюйте діапазон</string>
+
+    <!-- Weekdays -->
+    <string name="wd_mon">Пн</string>
+    <string name="wd_tue">Вт</string>
+    <string name="wd_wed">Ср</string>
+    <string name="wd_thu">Чт</string>
+    <string name="wd_fri">Пт</string>
+    <string name="wd_sat">Сб</string>
+    <string name="wd_sun">Нд</string>
+
+    <!-- Default shift types -->
+    <string name="shift_morning">Ранок</string>
+    <string name="shift_afternoon">Після обіду</string>
+    <string name="shift_night">Ніч</string>
+    <string name="shift_day_off">Вихідний</string>
+    <string name="shift_sick">Лікарняний</string>
+    <string name="shift_vacation">Відпустка</string>
+    <string name="shift_birthday">День народження</string>
+    <string name="shift_holiday">Свято</string>
+    <string name="shift_none">Робочий</string>
+    <string name="shift_other">Інше</string>
+    <string name="shift_short_day_off">Вихід.</string>
+    <string name="shift_short_sick">Лікар.</string>
+    <string name="shift_short_vacation">Відп.</string>
+    <string name="shift_short_other">Інше</string>
+
+    <!-- Shift editor -->
+    <string name="shifts_title">Статуси днів</string>
+    <string name="shift_new">Новий статус</string>
+    <string name="shift_edit">Редагувати статус</string>
+    <string name="shift_short_code">Код (до 4 симв.)</string>
+    <string name="shift_name">Назва</string>
+    <string name="shift_color">Колір</string>
+    <string name="shift_icon">Іконка</string>
+    <string name="shift_start_time">Початок</string>
+    <string name="shift_end_time">Кінець</string>
+    <string name="shift_break_minutes">Перерва (хв)</string>
+    <string name="shift_is_paid">Оплачувана зміна</string>
+    <string name="shift_hours_format">%1$.1f год</string>
+    <string name="shift_overnight">Через північ</string>
+    <string name="shift_delete_confirm">Видалити статус «%1$s»? Дні з ним стануть порожніми.</string>
+    <string name="shift_validation_error">Введіть назву</string>
+
+    <!-- Day details sheet -->
+    <string name="day_holidays">Свята цього дня</string>
+    <string name="day_shift">Зміна</string>
+    <string name="day_earnings">Заробіток за день</string>
+    <string name="day_rate_regular">Звичайна ставка</string>
+    <string name="day_rate_weekend">Ставка вихідного дня</string>
+    <string name="day_rate_holiday">Святкова ставка</string>
+    <string name="day_bonus_czk">Премія за день (CZK)</string>
+    <string name="day_note">Нотатка</string>
+    <string name="day_note_hint">Додайте короткий запис…</string>
+    <string name="day_reminder">Нагадування</string>
+    <string name="day_reminder_enable">Увімкнути нагадування</string>
+    <string name="day_reminder_time">Час</string>
+    <string name="day_reminder_text">Текст нагадування</string>
+    <string name="day_reminder_default_text">Зміна: %1$s</string>
+    <string name="day_reminder_permission_denied">Дозвіл на сповіщення не надано</string>
+    <string name="day_reminder_exact_fallback">Нагадування заплановано (приблизний час)</string>
+    <string name="day_photo">Фото</string>
+    <string name="day_photo_camera">Камера</string>
+    <string name="day_photo_gallery">Галерея</string>
+    <string name="day_photo_delete">Видалити фото</string>
+    <string name="day_photo_fullscreen">Перегляд фото</string>
+    <string name="day_photo_error">Не вдалося зберегти фото</string>
+    <string name="day_photo_desc">Фото зміни</string>
+    <string name="day_saved">День збережено</string>
+    <string name="notification_channel_name">Нагадування про зміни</string>
+    <string name="notification_channel_desc">Сповіщення про заплановані робочі зміни</string>
+    <string name="notification_title">ShiftPlan — Нагадування</string>
+
+    <!-- Stats screen -->
+    <string name="stats_day">День</string>
+    <string name="stats_week">Тиждень</string>
+    <string name="stats_month">Місяць</string>
+    <string name="stats_year">Рік</string>
+    <string name="stats_range">Інтервал</string>
+    <string name="stats_monthly_bonus">Премія за місяць (CZK)</string>
+    <string name="stats_monthly_bonus_note">Коментар до премії</string>
+    <string name="stats_table_shift">Тип</string>
+    <string name="stats_table_count">К-сть</string>
+    <string name="stats_table_hours">Год</string>
+    <string name="stats_table_amount">CZK</string>
+    <string name="stats_empty">Немає змін за вибраний період</string>
+    <string name="stats_summary_title">Підсумки за період</string>
+    <string name="stats_total_hours">Усього годин</string>
+    <string name="stats_hours_breakdown">Звич.: %1$.1f · Вих.: %2$.1f · Свят.: %3$.1f</string>
+    <string name="stats_gross_shifts">Нараховано за зміни</string>
+    <string name="stats_bonuses">Премії (денні + місячні)</string>
+    <string name="stats_gross_total">Брутто всього</string>
+    <string name="stats_tax">Податок і вирахування</string>
+    <string name="stats_net_title">Чистими («на руки»)</string>
+    <string name="stats_total_shifts">Усього змін</string>
+    <string name="stats_period_range">%1$s — %2$s</string>
+
+    <!-- Overview screen -->
+    <string name="overview_year_summary">Підсумок за %1$d рік</string>
+    <string name="overview_tap_hint">Торкніться місяця, щоб відкрити його</string>
+    <string name="overview_shifts_count">Змін: %1$d</string>
+    <string name="overview_hours_count">Годин: %1$.1f</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">Налаштування</string>
+    <string name="settings_language">Мова інтерфейсу</string>
+    <string name="lang_auto">Авто (система)</string>
+    <string name="lang_uk">Українська</string>
+    <string name="lang_ru">Русский</string>
+    <string name="lang_en">English</string>
+    <string name="lang_cs">Čeština</string>
+    <string name="lang_pl">Polski</string>
+
+    <string name="settings_salary_section">Зарплата і податки</string>
+    <string name="settings_base_rate">Базова ставка (CZK/год)</string>
+    <string name="settings_weekend_rate">Ставка у вихідні (Сб/Нд)</string>
+    <string name="settings_holiday_rate">Святкова ставка</string>
+    <string name="settings_mode_multiplier">Множник</string>
+    <string name="settings_mode_fixed">Фікс (CZK/год)</string>
+    <string name="settings_multiplier_value">Множник (напр. 1.5)</string>
+    <string name="settings_fixed_value">Ставка (CZK/год)</string>
+    <string name="settings_holiday_scope">Які свята оплачуються</string>
+    <string name="settings_scope_czech">Тільки чеські</string>
+    <string name="settings_scope_all">Усі увімкнені</string>
+    <string name="settings_tax_percent">Податок (%)</string>
+    <string name="settings_tax_fixed">Фікс. вирахування / міс. (CZK)</string>
+    <string name="settings_tax_credit">Податкова знижка / міс. (CZK)</string>
+
+    <string name="settings_currency_section">Валюти і курси</string>
+    <string name="settings_show_currencies">Показувати валюти</string>
+    <string name="settings_rates_updated">Оновлено: %1$s</string>
+    <string name="settings_rates_default">Стартові курси (офлайн)</string>
+    <string name="settings_rates_manual">Зафіксовано вручну</string>
+    <string name="settings_rates_refresh">Оновити курси зараз</string>
+    <string name="settings_rates_refreshing">Оновлення…</string>
+    <string name="settings_rates_success">Курси оновлено (%1$s)</string>
+    <string name="settings_rates_error">Немає з\'єднання. Використовуються збережені курси</string>
+    <string name="settings_rates_save_manual">Зберегти курси вручну</string>
+    <string name="settings_rates_lock">Зафіксувати вручну</string>
+    <string name="settings_rate_label">1 CZK = %1$s</string>
+
+    <string name="settings_holidays_section">Свята (офлайн)</string>
+    <string name="settings_holiday_cz">Чеські державні свята</string>
+    <string name="settings_holiday_ua">Українські державні свята</string>
+    <string name="settings_holiday_church">Церковні свята (ПЦУ/УГКЦ)</string>
+
+    <string name="settings_tools_section">Експорт, синхронізація та копії</string>
+    <string name="settings_export_pdf">Експорт поточного місяця в PDF</string>
+    <string name="settings_google_calendar">Синхронізація з Google Календарем</string>
+    <string name="settings_backup_export">Експорт резервної копії (ZIP)</string>
+    <string name="settings_backup_import">Відновити з копії (ZIP)</string>
+    <string name="backup_export_success">Резервну копію збережено</string>
+    <string name="backup_import_success">Дані відновлено (%1$d змін, %2$d днів)</string>
+    <string name="backup_error">Помилка резервної копії: %1$s</string>
+    <string name="pdf_export_error">Помилка створення PDF: %1$s</string>
+
+    <!-- Calendar sync sheet -->
+    <string name="sync_title">Google Календар</string>
+    <string name="sync_permission_needed">Надайте доступ до календаря для імпорту й експорту змін</string>
+    <string name="sync_grant_permission">Надати доступ</string>
+    <string name="sync_select_calendar">Виберіть календар</string>
+    <string name="sync_no_calendars">Календарі не знайдено</string>
+    <string name="sync_export_month">Експортувати місяць у календар</string>
+    <string name="sync_import_month">Імпортувати місяць з календаря</string>
+    <string name="sync_export_done">Експортовано подій: %1$d</string>
+    <string name="sync_import_done">Імпортовано днів: %1$d</string>
+    <string name="sync_error">Помилка синхронізації: %1$s</string>
+
+    <!-- Currencies -->
+    <string name="currency_czk">CZK</string>
+    <string name="currency_uah">UAH</string>
+    <string name="currency_usd">USD</string>
+    <string name="currency_eur">EUR</string>
+    <string name="currency_pln">PLN</string>
+
+    <!-- Holiday tags -->
+    <string name="holiday_tag_cz">CZ</string>
+    <string name="holiday_tag_ua">UA</string>
+    <string name="holiday_tag_church">Церк.</string>
+
+    <!-- Czech holidays -->
+    <string name="hol_cz_new_year">Новий рік (CZ)</string>
+    <string name="hol_cz_good_friday">Велика п\'ятниця (CZ)</string>
+    <string name="hol_cz_easter_monday">Великодній понеділок (CZ)</string>
+    <string name="hol_cz_labour">День праці (CZ)</string>
+    <string name="hol_cz_victory">День перемоги (CZ)</string>
+    <string name="hol_cz_cyril">Кирила та Мефодія (CZ)</string>
+    <string name="hol_cz_hus">Яна Гуса (CZ)</string>
+    <string name="hol_cz_wenceslas">День чеської державності (CZ)</string>
+    <string name="hol_cz_independence">День незалежності Чехословаччини (CZ)</string>
+    <string name="hol_cz_freedom">День боротьби за свободу (CZ)</string>
+    <string name="hol_cz_christmas_eve">Святвечір (CZ)</string>
+    <string name="hol_cz_christmas_1">Різдво, 1-й день (CZ)</string>
+    <string name="hol_cz_christmas_2">Різдво, 2-й день (CZ)</string>
+
+    <!-- Ukrainian holidays -->
+    <string name="hol_ua_new_year">Новий рік (UA)</string>
+    <string name="hol_ua_women">Міжнародний жіночий день (UA)</string>
+    <string name="hol_ua_easter">Великдень (UA)</string>
+    <string name="hol_ua_labour">День праці (UA)</string>
+    <string name="hol_ua_victory">День пам\'яті та перемоги (UA)</string>
+    <string name="hol_ua_trinity">Трійця (UA)</string>
+    <string name="hol_ua_constitution">День Конституції (UA)</string>
+    <string name="hol_ua_statehood">День Української Державності (UA)</string>
+    <string name="hol_ua_independence">День Незалежності (UA)</string>
+    <string name="hol_ua_defenders">День захисників і захисниць (UA)</string>
+    <string name="hol_ua_christmas">Різдво Христове (UA)</string>
+
+    <!-- Church holidays (New Julian) -->
+    <string name="hol_ch_epiphany">Водохреще</string>
+    <string name="hol_ch_presentation">Стрітення Господнє</string>
+    <string name="hol_ch_annunciation">Благовіщення</string>
+    <string name="hol_ch_palm_sunday">Вербна неділя</string>
+    <string name="hol_ch_easter">Пасха (Воскресіння)</string>
+    <string name="hol_ch_ascension">Вознесіння Господнє</string>
+    <string name="hol_ch_pentecost">Трійця (П\'ятидесятниця)</string>
+    <string name="hol_ch_transfiguration">Преображення Господнє</string>
+    <string name="hol_ch_dormition">Успіння Богородиці</string>
+    <string name="hol_ch_nativity_mary">Різдво Богородиці</string>
+    <string name="hol_ch_exaltation">Воздвиження Хреста</string>
+    <string name="hol_ch_pokrova">Покрова Богородиці</string>
+    <string name="hol_ch_entry_mary">Введення в храм</string>
+    <string name="hol_ch_nicholas">Св. Миколая</string>
+    <string name="hol_ch_christmas">Різдво Христове</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_holiday_indicator">Свято</string>
+    <string name="cd_reminder_indicator">Нагадування</string>
+    <string name="cd_photo_indicator">Є фото</string>
+    <string name="cd_bonus_indicator">Є премія</string>
+
+    <!-- Shifter visual layout labels -->
+    <string name="edit_exit_editor">Вийти з редактора</string>
+    <string name="edit_erase_short">Стр.</string>
+    <string name="edit_assign_section">Призначити</string>
+    <string name="edit_repeat_section">Повторити вибраний діапазон</string>
+    <string name="edit_actions_section">Змінити</string>
+    <string name="edit_open_dialog">Дії з діапазоном</string>
+    <string name="shifts_available">Статуси днів</string>
+    <string name="shifts_create_new">Додати статус</string>
+    <string name="menu_title">Меню</string>
+    <string name="menu_config">Конфігурація</string>
+    <string name="menu_pdf_export">Поділитися в PDF</string>
+    <string name="menu_backup_zip">Резервна копія (ZIP)</string>
+    <string name="menu_google_calendar">Google Календар</string>
+    <string name="stats_total_line">Усього: %1$s год · Днів: %2$d</string>
+    <string name="overview_year_stats">Річна статистика</string>
+    <string name="day_rate_czk">Ставка (CZK/год)</string>
+    <string name="day_bonus_short">Премія (CZK)</string>
+    <string name="day_worked_hours">Відпрацьовано годин</string>
+    <string name="day_worked_hours_hint">Наприклад: 8 або 7.5</string>
+    <string name="day_hours_short_unit">г</string>
+    <string name="stats_worked_label">Відпрацьовано</string>
+    <string name="day_status_label">Статус дня</string>
+    <string name="shift_work_hours">Робочий день</string>
+    <string name="edit_assign_hours">Години роботи</string>
+</resources>
