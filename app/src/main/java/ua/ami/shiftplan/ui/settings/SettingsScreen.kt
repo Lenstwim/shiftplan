@@ -743,6 +743,15 @@ fun SettingsScreen(
             // 5c. Extra deductions, monthly hours norm & vacation allowance
             DeductionsAndNormsCard(container = container)
 
+            // 5d. Hourly exchange rates auto-sync
+            HourlyRatesSyncCard(container = container)
+
+            // 5e. Cloud / encrypted folder auto-backup
+            CloudBackupCard(container = container)
+
+            // 5f. Weather forecast on shifts & widget
+            WeatherSettingsCard(container = container)
+
             // 6. Remote delta updates (GitHub Releases)
             SettingsCard(
                 icon = Icons.Rounded.SystemUpdate,

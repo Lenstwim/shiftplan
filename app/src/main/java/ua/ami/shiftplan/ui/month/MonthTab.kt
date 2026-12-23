@@ -232,15 +232,27 @@ fun MonthTab(
                 if (!isCurrentMonth) {
                     Surface(
                         color = BrandPrimary.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.testTag("month_today_button"),
                     ) {
-                        Text(
-                            text = stringResource(R.string.action_today).uppercase(locale),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = BrandPrimary,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Undo,
+                                contentDescription = stringResource(R.string.action_today),
+                                tint = BrandPrimary,
+                                modifier = Modifier.size(12.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.action_today).uppercase(locale),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = BrandPrimary,
+                            )
+                        }
                     }
                 }
             }

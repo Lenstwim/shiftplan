@@ -50,6 +50,36 @@ data class AutoAlarmRule(
 )
 
 @Serializable
+data class CloudBackupConfig(
+    val enabled: Boolean = false,
+    val folderUri: String = "",
+    val folderLabel: String = "",
+    val encryptEnabled: Boolean = false,
+    val encryptedPassphraseBlob: String = "",
+    val lastBackupMillis: Long = 0L,
+    val lastBackupFileName: String = "",
+)
+
+@Serializable
+data class DailyWeather(
+    val date: String, // YYYY-MM-DD
+    val weatherCode: Int = 0,
+    val tempMaxC: Double = 0.0,
+    val tempMinC: Double = 0.0,
+    val precipProbPercent: Int = 0,
+)
+
+@Serializable
+data class WeatherConfig(
+    val enabled: Boolean = true,
+    val cityName: String = "",
+    val latitude: Double = 0.0,
+    val longitude: Double = 0.0,
+    val lastUpdatedMillis: Long = 0L,
+    val dailyForecasts: Map<String, DailyWeather> = emptyMap(),
+)
+
+@Serializable
 data class ExtrasState(
     val deductions: List<DeductionRule> = emptyList(),
     val payslips: Map<String, PayslipRecord> = emptyMap(),
@@ -57,6 +87,11 @@ data class ExtrasState(
     val autoAlarmEnabled: Boolean = false,
     val autoAlarmRules: Map<Long, AutoAlarmRule> = emptyMap(),
     val dismissedAnnouncement: String = "",
+    val hourlyRatesSyncEnabled: Boolean = true,
+    val lastRatesSyncMillis: Long = 0L,
+    val rateAlertPercent: Double = 2.0,
+    val cloudBackup: CloudBackupConfig = CloudBackupConfig(),
+    val weather: WeatherConfig = WeatherConfig(),
 )
 
 /**

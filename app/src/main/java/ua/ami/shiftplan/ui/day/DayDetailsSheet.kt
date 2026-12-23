@@ -109,6 +109,7 @@ fun DayDetailsSheet(
     initialEntry: DayEntryEntity?,
     shifts: List<ShiftTypeEntity>,
     settings: AppSettings,
+    weatherForecast: ua.ami.shiftplan.data.prefs.DailyWeather? = null,
     onDismiss: () -> Unit,
     onSave: (DayEntryEntity, Double?) -> Unit,
 ) {
@@ -278,6 +279,43 @@ fun DayDetailsSheet(
                             text = holidays.joinToString(" · ") { it.resolveName(context) },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        )
+                    }
+                }
+            }
+
+            // Weather forecast chip (when Open-Meteo data is available for this date)
+            if (weatherForecast != null) {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = ua.ami.shiftplan.domain.WeatherRepository.iconForCode(weatherForecast.weatherCode),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = stringResource(
+                                ua.ami.shiftplan.domain.WeatherRepository.labelResForCode(weatherForecast.weatherCode)
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.weight(1f),
+                        )
+                        val minT = kotlin.math.round(weatherForecast.tempMinC).toInt()
+                        val maxT = kotlin.math.round(weatherForecast.tempMaxC).toInt()
+                        val precip = if (weatherForecast.precipProbPercent >= 10) " · 💧${weatherForecast.precipProbPercent}%" else ""
+                        Text(
+                            text = "${minT}°…${maxT}°C$precip",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
                     }
                 }

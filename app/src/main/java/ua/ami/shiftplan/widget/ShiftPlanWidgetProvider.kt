@@ -15,12 +15,16 @@ import ua.ami.shiftplan.R
 import ua.ami.shiftplan.ShiftPlanApp
 import ua.ami.shiftplan.data.db.DayEntryEntity
 import ua.ami.shiftplan.data.db.ShiftTypeEntity
+import ua.ami.shiftplan.data.prefs.AppSettings
 import ua.ami.shiftplan.domain.ExtrasCalculator
+import ua.ami.shiftplan.domain.HolidayCalculator
 import ua.ami.shiftplan.domain.SalaryCalculator
+import ua.ami.shiftplan.platform.CalendarSyncManager
 import ua.ami.shiftplan.ui.components.formatHours
 import ua.ami.shiftplan.ui.components.formatMoney
 import ua.ami.shiftplan.ui.components.formatTimeMinutes
 import ua.ami.shiftplan.ui.components.shiftDisplayName
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -78,8 +82,42 @@ class ShiftPlanWidgetProvider : AppWidgetProvider() {
         val monthName = ym.month.getDisplayName(TextStyle.FULL_STANDALONE, locale).uppercase(locale)
         views.setTextViewText(R.id.widget_month_label, "$monthName ${ym.year}")
 
-        val (todayTitle, todaySub) = formatDaySummary(context, entriesByDay[today.toEpochDay()], shiftsById)
-        val (tomorrowTitle, tomorrowSub) = formatDaySummary(context, entriesByDay[tomorrow.toEpochDay()], shiftsById)
+        val todayWeekday = today.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
+        val tomorrowWeekday = tomorrow.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
+        val todayWeather = if (extras.weather.enabled) {
+            extras.weather.dailyForecasts[today.toString()]?.let { " · ${ua.ami.shiftplan.domain.WeatherRepository.formatShortBadge(it)}" }.orEmpty()
+        } else ""
+        val tomorrowWeather = if (extras.weather.enabled) {
+            extras.weather.dailyForecasts[tomorrow.toString()]?.let { " · ${ua.ami.shiftplan.domain.WeatherRepository.formatShortBadge(it)}" }.orEmpty()
+        } else ""
+        views.setTextViewText(
+            R.id.widget_today_label,
+            "${context.getString(R.string.widget_today)} · $todayWeekday ${today.dayOfMonth}$todayWeather",
+        )
+        views.setTextViewText(
+            R.id.widget_tomorrow_label,
+            "${context.getString(R.string.widget_tomorrow)} · $tomorrowWeekday ${tomorrow.dayOfMonth}$tomorrowWeather",
+        )
+
+        val todayEvents = CalendarSyncManager.getDayEventTitles(context, today)
+        val tomorrowEvents = CalendarSyncManager.getDayEventTitles(context, tomorrow)
+
+        val (todayTitle, todaySub) = formatDaySummary(
+            context = context,
+            date = today,
+            entry = entriesByDay[today.toEpochDay()],
+            shiftsById = shiftsById,
+            settings = settings,
+            deviceEvents = todayEvents,
+        )
+        val (tomorrowTitle, tomorrowSub) = formatDaySummary(
+            context = context,
+            date = tomorrow,
+            entry = entriesByDay[tomorrow.toEpochDay()],
+            shiftsById = shiftsById,
+            settings = settings,
+            deviceEvents = tomorrowEvents,
+        )
         views.setTextViewText(R.id.widget_today_shift, todayTitle)
         views.setTextViewText(R.id.widget_today_hours, todaySub)
         views.setTextViewText(R.id.widget_tomorrow_shift, tomorrowTitle)
@@ -120,11 +158,16 @@ class ShiftPlanWidgetProvider : AppWidgetProvider() {
 
     private fun formatDaySummary(
         context: Context,
+        date: LocalDate,
         entry: DayEntryEntity?,
         shiftsById: Map<Long, ShiftTypeEntity>,
+        settings: AppSettings,
+        deviceEvents: List<String>,
     ): Pair<String, String> {
         val shift = entry?.shiftTypeId?.let { shiftsById[it] }
         val customHours = entry?.workedHours?.takeIf { it > 0.0 }
+        val holidays = HolidayCalculator.getEnabledHolidaysForDate(date, settings)
+        val isWeekend = date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY
         return when {
             shift != null -> {
                 val hours = customHours ?: shift.paidHours
@@ -139,7 +182,19 @@ class ShiftPlanWidgetProvider : AppWidgetProvider() {
                 context.getString(R.string.stats_worked_label) to
                     "${formatHours(customHours)}${context.getString(R.string.day_hours_short_unit)}"
             }
-            else -> context.getString(R.string.widget_day_off) to "—"
+            holidays.isNotEmpty() -> {
+                holidays.first().resolveName(context) to context.getString(R.string.widget_holiday_label)
+            }
+            deviceEvents.isNotEmpty() -> {
+                val sub = if (deviceEvents.size > 1) {
+                    "${context.getString(R.string.widget_calendar_label)} (+${deviceEvents.size - 1})"
+                } else {
+                    context.getString(R.string.widget_calendar_label)
+                }
+                deviceEvents.first() to sub
+            }
+            isWeekend -> context.getString(R.string.widget_day_off) to "—"
+            else -> context.getString(R.string.widget_no_shift) to "—"
         }
     }
 

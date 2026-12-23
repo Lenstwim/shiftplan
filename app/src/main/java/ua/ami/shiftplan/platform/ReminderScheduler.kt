@@ -395,6 +395,7 @@ class BootReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 UpdateNotifier.scheduleDailyCheck(context)
+                HourlySyncScheduler.scheduleHourly(context)
                 AutoAlarmScheduler.rescheduleAll(context, app.container)
                 ua.ami.shiftplan.widget.ShiftPlanWidgetProvider.requestUpdate(context)
                 val reminders = app.container.repository.getFutureReminders(LocalDate.now())

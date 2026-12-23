@@ -307,4 +307,61 @@ object CalendarSyncManager {
         }
         matched
     }
+
+    /**
+     * Reads distinct non-ShiftPlan event titles from visible phone calendars for [date].
+     * Returns an empty list safely if READ_CALENDAR permission is not granted.
+     */
+    fun getDayEventTitles(context: Context, date: LocalDate): List<String> {
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.READ_CALENDAR,
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!granted) return emptyList()
+
+        return runCatching {
+            val localZone = ZoneId.systemDefault()
+            val queryStartMillis = date.minusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            val queryEndMillis = date.plusDays(2).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
+            val builder = CalendarContract.Instances.CONTENT_URI.buildUpon()
+            ContentUris.appendId(builder, queryStartMillis)
+            ContentUris.appendId(builder, queryEndMillis)
+
+            val projection = arrayOf(
+                CalendarContract.Instances.TITLE,
+                CalendarContract.Instances.DESCRIPTION,
+                CalendarContract.Instances.BEGIN,
+                CalendarContract.Instances.ALL_DAY,
+                CalendarContract.Instances.VISIBLE,
+            )
+
+            val titles = linkedSetOf<String>()
+            context.contentResolver.query(
+                builder.build(),
+                projection,
+                null,
+                null,
+                "${CalendarContract.Instances.BEGIN} ASC",
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val visible = cursor.getInt(4) == 1
+                    if (!visible) continue
+                    val title = cursor.getString(0).orEmpty().trim()
+                    if (title.isEmpty()) continue
+                    val desc = cursor.getString(1).orEmpty()
+                    if (desc.contains(EVENT_TAG, ignoreCase = true)) continue
+                    val begin = cursor.getLong(2)
+                    val allDay = cursor.getInt(3) == 1
+                    val eventDate = Instant.ofEpochMilli(begin)
+                        .atZone(if (allDay) ZoneOffset.UTC else localZone)
+                        .toLocalDate()
+                    if (eventDate == date) {
+                        titles += title
+                    }
+                }
+            }
+            titles.toList()
+        }.getOrDefault(emptyList())
+    }
 }

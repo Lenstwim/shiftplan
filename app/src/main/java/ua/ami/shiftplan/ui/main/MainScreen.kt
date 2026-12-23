@@ -123,6 +123,7 @@ fun MainScreen(container: AppContainer) {
     LaunchedEffect(Unit) {
         container.updateManager.cleanupOldUpdates()
         container.updateManager.checkForUpdates(isManual = false)
+        ua.ami.shiftplan.platform.HourlySyncScheduler.runIfDue(context, container)
     }
 
     LaunchedEffect(statsState.allEntries, extrasState.autoAlarmEnabled, extrasState.autoAlarmRules) {
@@ -165,6 +166,9 @@ fun MainScreen(container: AppContainer) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 container.updateManager.refreshInstallPermissionState()
+                if (container.updateManager.uiState.value is UpdateUiState.Idle) {
+                    container.updateManager.checkForUpdates(isManual = false)
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -473,11 +477,13 @@ fun MainScreen(container: AppContainer) {
 
     selectedDayForDetails?.let { date ->
         val existing = monthState.entriesByDate[date.toEpochDay()]
+        val dayWeather = if (extrasState.weather.enabled) extrasState.weather.dailyForecasts[date.toString()] else null
         DayDetailsSheet(
             date = date,
             initialEntry = existing,
             shifts = monthState.shifts,
             settings = monthState.settings,
+            weatherForecast = dayWeather,
             onDismiss = { selectedDayForDetails = null },
             onSave = { updated, carriedOverBaseRate ->
                 scope.launch {
@@ -487,6 +493,9 @@ fun MainScreen(container: AppContainer) {
                     container.repository.upsertEntry(updated)
                     AutoAlarmScheduler.rescheduleAll(context, container)
                     ShiftPlanWidgetProvider.requestUpdate(context)
+                    if (extrasState.cloudBackup.enabled) {
+                        container.cloudBackupManager.backupNow(force = false)
+                    }
                     selectedDayForDetails = null
                 }
             },
@@ -497,7 +506,10 @@ fun MainScreen(container: AppContainer) {
         CalendarSyncSheet(
             yearMonth = displayedMonth,
             repository = container.repository,
-            onDismiss = { showCalendarSync = false },
+            onDismiss = {
+                showCalendarSync = false
+                ShiftPlanWidgetProvider.requestUpdate(context)
+            },
         )
     }
 

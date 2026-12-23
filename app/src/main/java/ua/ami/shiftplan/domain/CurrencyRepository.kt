@@ -32,27 +32,36 @@ data class CurrencyRatesResult(
     val ratePln: Double,
     val dateLabel: String,
     val source: String,
+    val previousUah: Double = rateUah,
+    val previousEur: Double = rateEur,
 )
 
 class CurrencyRepository(private val settingsStore: SettingsStore) {
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun refreshRates(): Result<CurrencyRatesResult> = withContext(Dispatchers.IO) {
+        val before = settingsStore.getSettings()
         val primary = runCatching { fetchFromFrankfurter() }
         val result = if (primary.isSuccess) {
             primary
         } else {
             runCatching { fetchFromNbu() }
+        }.map { fetched ->
+            fetched.copy(
+                previousUah = before.rateUah,
+                previousEur = before.rateEur,
+            )
         }
 
         result.onSuccess { fetched ->
+            val timeStr = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
             settingsStore.update { cur ->
                 if (cur.ratesLockedManually) cur else cur.copy(
                     rateUah = fetched.rateUah,
                     rateUsd = fetched.rateUsd,
                     rateEur = fetched.rateEur,
                     ratePln = fetched.ratePln,
-                    ratesUpdatedAt = "${fetched.dateLabel} (${fetched.source})",
+                    ratesUpdatedAt = "${fetched.dateLabel} $timeStr (${fetched.source})",
                 )
             }
         }

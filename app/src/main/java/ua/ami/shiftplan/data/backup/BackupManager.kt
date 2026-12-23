@@ -80,6 +80,10 @@ class BackupManager(
             }
         }
 
+    suspend fun exportToOutputStream(os: OutputStream) = withContext(Dispatchers.IO) {
+        writeBackupToStream(os)
+    }
+
     private suspend fun writeBackupToStream(os: OutputStream) {
         val payload = BackupPayload(
             settings = settingsStore.getSettings(),
@@ -107,11 +111,19 @@ class BackupManager(
 
     suspend fun importFromZip(sourceUri: Uri): Result<BackupRestoreSummary> = withContext(Dispatchers.IO) {
         runCatching {
-            var jsonContent: String? = null
-            val photosDir = PhotoStorage.getPhotosDir(context)
-            val photosDirCanonical = photosDir.canonicalFile
-
             context.contentResolver.openInputStream(sourceUri)?.use { inputStream ->
+                importFromInputStream(inputStream).getOrThrow()
+            } ?: error("Cannot open input stream")
+        }
+    }
+
+    suspend fun importFromInputStream(inputStream: java.io.InputStream): Result<BackupRestoreSummary> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                var jsonContent: String? = null
+                val photosDir = PhotoStorage.getPhotosDir(context)
+                val photosDirCanonical = photosDir.canonicalFile
+
                 ZipInputStream(inputStream).use { zip ->
                     var entry = zip.nextEntry
                     while (entry != null) {
@@ -135,15 +147,14 @@ class BackupManager(
                         entry = zip.nextEntry
                     }
                 }
-            } ?: error("Cannot open input stream")
 
-            val payload = json.decodeFromString<BackupPayload>(jsonContent ?: error("Missing backup.json"))
-            settingsStore.replaceAll(payload.settings)
-            repository.restoreBackup(
-                shifts = payload.shifts,
-                entries = payload.dayEntries,
-                bonuses = payload.monthlyBonuses,
-            )
+                val payload = json.decodeFromString<BackupPayload>(jsonContent ?: error("Missing backup.json"))
+                settingsStore.replaceAll(payload.settings)
+                repository.restoreBackup(
+                    shifts = payload.shifts,
+                    entries = payload.dayEntries,
+                    bonuses = payload.monthlyBonuses,
+                )
 
             // Reschedule future reminders after restore
             val today = LocalDate.now().toEpochDay()

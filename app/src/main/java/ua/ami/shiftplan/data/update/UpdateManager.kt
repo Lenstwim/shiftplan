@@ -695,7 +695,7 @@ class UpdateManager(
     }
 
     companion object {
-        private const val AUTO_CHECK_INTERVAL_MILLIS = 24L * 60L * 60L * 1000L // 24 hours
+        private const val AUTO_CHECK_INTERVAL_MILLIS = 60L * 1000L // 1 minute cooldown between auto-checks
         private const val SNOOZE_INTERVAL_MILLIS = 24L * 60L * 60L * 1000L // 24 hours
         private const val MAX_MANIFEST_BYTES = 256 * 1024
         private const val MAX_CONTENT_BYTES = 512 * 1024

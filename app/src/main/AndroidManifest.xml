@@ -91,6 +91,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".platform.HourlySyncReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".platform.UpdatePreviewReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP">
