@@ -1,5 +1,11 @@
 # ShiftPlan Worker & Admin CLI Tools
 
+**Quick start (all tools in one interactive menu):**
+```bash
+python3 tools/shiftplan_cli.py   # or ./tools/shiftplan_cli.sh / tools\shiftplan_cli.bat
+```
+Type `?N` inside the menu to see detailed descriptions and requirements for any tool.
+
 All scripts read secrets from environment variables only (never hardcode or commit `ADMIN_TOKEN` or signing keys).
 
 ```bash
