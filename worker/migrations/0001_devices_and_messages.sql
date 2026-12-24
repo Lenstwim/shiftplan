@@ -3,9 +3,8 @@
 
 CREATE TABLE IF NOT EXISTS shares (
   code TEXT PRIMARY KEY,
-  payload TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  expires_at INTEGER NOT NULL
+  data TEXT NOT NULL,
+  expires INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS devices (

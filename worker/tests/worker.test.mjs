@@ -76,6 +76,22 @@ test("Preserves POST /share and GET /share/{code}", async () => {
   const fetched = await req(env, "GET", `/share/${created.json.code}`);
   assert.equal(fetched.status, 200);
   assert.deepEqual(fetched.json, { shift: "morning", hours: 8 });
+
+  // Legacy row stored with Unix seconds expiry
+  const futureSec = Math.floor(Date.now() / 1000) + 3600;
+  env.DB._raw
+    .prepare("INSERT INTO shares (code, data, expires) VALUES (?, ?, ?)")
+    .run("LEGSEC01", JSON.stringify({ legacy: true }), futureSec);
+  const legacyOk = await req(env, "GET", "/share/LEGSEC01");
+  assert.equal(legacyOk.status, 200);
+  assert.deepEqual(legacyOk.json, { legacy: true });
+
+  const pastSec = Math.floor(Date.now() / 1000) - 60;
+  env.DB._raw
+    .prepare("INSERT INTO shares (code, data, expires) VALUES (?, ?, ?)")
+    .run("LEGEXP01", JSON.stringify({ legacy: false }), pastSec);
+  const legacyExpired = await req(env, "GET", "/share/LEGEXP01");
+  assert.equal(legacyExpired.status, 404);
 });
 
 test("Device registration stores only hashed token and minimal metadata", async () => {

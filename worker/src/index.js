@@ -113,8 +113,8 @@ export default {
       const ttlSec = Math.max(60, Math.min(30 * 24 * 3600, Number.isFinite(parsedTtl) ? parsedTtl : 604800));
       const expiresAt = now + ttlSec * 1000;
       await db
-        .prepare("INSERT INTO shares (code, payload, created_at, expires_at) VALUES (?, ?, ?, ?)")
-        .bind(code, JSON.stringify(parsed.data), now, expiresAt)
+        .prepare("INSERT INTO shares (code, data, expires) VALUES (?, ?, ?)")
+        .bind(code, JSON.stringify(parsed.data), expiresAt)
         .run();
       return jsonResponse({ code, expires_at: expiresAt }, 201);
     }
@@ -125,15 +125,16 @@ export default {
         return jsonResponse({ error: "invalid_code" }, 400);
       }
       const row = await db
-        .prepare("SELECT payload, expires_at FROM shares WHERE code = ?")
+        .prepare("SELECT data, expires FROM shares WHERE code = ?")
         .bind(code)
         .first();
-      if (!row || row.expires_at < now) {
+      const expiresMs = row && row.expires < 1e12 ? row.expires * 1000 : row?.expires;
+      if (!row || expiresMs < now) {
         return jsonResponse({ error: "not_found" }, 404);
       }
       let payload;
       try {
-        payload = JSON.parse(row.payload);
+        payload = JSON.parse(row.data);
       } catch {
         return jsonResponse({ error: "corrupt_share" }, 500);
       }
