@@ -289,19 +289,27 @@ def action_generate_keys(root: Path) -> None:
 
 
 def action_devices(root: Path) -> None:
-    env = ensure_worker_env(need_admin=True)
-    if not env:
+    print("Способ подключения:")
+    print("  1. Через Wrangler D1 (без ADMIN_TOKEN, использует вход wrangler)")
+    print("  2. Через Admin API (HTTPS + ADMIN_TOKEN)")
+    via = "wrangler" if ask("Способ", "1") != "2" else "api"
+    env = ensure_worker_env(need_admin=True) if via == "api" else None
+    if via == "api" and not env:
         return
+    base_args = ["--via", via]
+    if via == "wrangler":
+        db_name = ask("Имя базы D1", "shiftplan-db")
+        base_args.extend(["--db-name", db_name])
     print("  1. Показать список зарегистрированных устройств")
     print("  2. Удалить устройство по UUID")
     choice = ask("Выбор", "1")
     if choice == "1":
-        run_tool(py(root, "manage_devices.py", "list"), root, extra_env=env)
+        run_tool(py(root, "manage_devices.py", *base_args, "list"), root, extra_env=env)
     elif choice == "2":
         uuid = ask_uuid("UUID устройства для удаления")
         if uuid:
             run_tool(
-                py(root, "manage_devices.py", "delete", uuid),
+                py(root, "manage_devices.py", *base_args, "delete", uuid),
                 root,
                 extra_env=env,
                 confirm_label=f"Удалить устройство {uuid}?",
@@ -310,16 +318,23 @@ def action_devices(root: Path) -> None:
 
 
 def action_messages(root: Path) -> None:
-    env = ensure_worker_env(need_admin=True)
-    if not env:
-        return
-    print("  1. Показать последние сообщения и статистику")
-    print("  2. Отправить новость или уведомление об обновлении")
-    print("  3. Отозвать сообщение по ID")
+    print("  1. Показать последние сообщения и статистику (можно через Wrangler без токена)")
+    print("  2. Отправить новость или уведомление об обновлении (Admin API)")
+    print("  3. Отозвать сообщение по ID (Admin API)")
     choice = ask("Выбор", "1")
     if choice == "1":
-        run_tool(py(root, "manage_messages.py", "list"), root, extra_env=env)
+        use_wrangler = ask_yes_no("Запросить напрямую через Wrangler D1 (без ADMIN_TOKEN)?", default=True)
+        if use_wrangler:
+            db_name = ask("Имя базы D1", "shiftplan-db")
+            run_tool(py(root, "manage_messages.py", "--via", "wrangler", "--db-name", db_name, "list"), root)
+        else:
+            env = ensure_worker_env(need_admin=True)
+            if env:
+                run_tool(py(root, "manage_messages.py", "--via", "api", "list"), root, extra_env=env)
     elif choice == "2":
+        env = ensure_worker_env(need_admin=True)
+        if not env:
+            return
         mtype = ask("Тип (news / update)", "news").lower()
         title_en = ask("Заголовок (EN, обязательно)")
         body_en = ask("Текст (EN, обязательно)")
@@ -354,6 +369,9 @@ def action_messages(root: Path) -> None:
             cmd.append("--draft")
         run_tool(cmd, root, extra_env=env)
     elif choice == "3":
+        env = ensure_worker_env(need_admin=True)
+        if not env:
+            return
         mid = ask_uuid("ID сообщения для отзыва")
         if mid:
             run_tool(py(root, "manage_messages.py", "revoke", mid), root, extra_env=env, default_confirm=False)
