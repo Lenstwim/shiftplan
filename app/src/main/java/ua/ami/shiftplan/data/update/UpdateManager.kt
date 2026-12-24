@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,6 +25,7 @@ import ua.ami.shiftplan.BuildConfig
 import ua.ami.shiftplan.R
 import ua.ami.shiftplan.data.backup.BackupManager
 import ua.ami.shiftplan.data.db.AppDatabase
+import ua.ami.shiftplan.data.device.DeviceStore
 import ua.ami.shiftplan.data.prefs.SettingsStore
 import ua.ami.shiftplan.domain.HolidayCalculator
 import ua.ami.shiftplan.domain.HolidayCategory
@@ -42,6 +44,7 @@ class UpdateManager(
     private val updateStore: UpdateStore,
     private val settingsStore: SettingsStore,
     private val backupManager: BackupManager? = null,
+    private val deviceStore: DeviceStore? = null,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val json = Json { ignoreUnknownKeys = true }
@@ -54,6 +57,8 @@ class UpdateManager(
 
     private val _announcementBanner = MutableStateFlow<String?>(null)
     val announcementBanner: StateFlow<String?> = _announcementBanner.asStateFlow()
+
+    val prefsFlow: Flow<UpdatePrefsState> get() = updateStore.stateFlow
 
     private var activeJob: Job? = null
 
@@ -87,6 +92,8 @@ class UpdateManager(
             _contentNotice.value = context.getString(R.string.update_integrity_warning)
         }
         updateStore.setLastRunVersionCode(currentCode)
+        updateStore.setSnoozedUntil(0L)
+        UpdateNotifier.cancelSnoozeRecheck(context)
     }
 
     fun cleanupOldUpdates() {
@@ -109,23 +116,53 @@ class UpdateManager(
         _uiState.value = UpdateUiState.Idle
     }
 
-    fun snooze(versionCode: Int) {
+    fun snooze(
+        versionCode: Int,
+        durationMillis: Long = UpdateSnoozeOptions.DEFAULT_DURATION_MILLIS,
+    ): Long {
+        val clamped = UpdateSnoozeOptions.clamp(durationMillis)
+        val until = System.currentTimeMillis() + clamped
         scope.launch {
-            updateStore.setSnoozedUntil(System.currentTimeMillis() + SNOOZE_INTERVAL_MILLIS)
+            updateStore.setSnoozedUntil(until)
         }
+        UpdateNotifier.scheduleSnoozeRecheck(context, clamped)
         _uiState.value = UpdateUiState.Idle
+        return clamped
+    }
+
+    fun clearSnooze() {
+        scope.launch {
+            updateStore.setSnoozedUntil(0L)
+        }
+        UpdateNotifier.cancelSnoozeRecheck(context)
     }
 
     fun skipVersion(versionCode: Int) {
         scope.launch {
             updateStore.setSkippedVersion(versionCode)
+            updateStore.setSnoozedUntil(0L)
         }
+        UpdateNotifier.cancelSnoozeRecheck(context)
         _uiState.value = UpdateUiState.Idle
     }
 
     private class SecurityUpdateException(val kind: UpdateErrorKind, message: String = "") : Exception(message)
 
-    private suspend fun fetchAndVerifyManifest(prefs: UpdatePrefsState): UpdateManifest {
+    suspend fun getOrCreateLocalDeviceId(): String = withContext(Dispatchers.IO) {
+        updateStore.getOrCreateLocalDeviceId()
+    }
+
+    suspend fun getTargetingDeviceIds(): List<String> = withContext(Dispatchers.IO) {
+        val ids = mutableListOf<String>()
+        deviceStore?.getState()?.deviceUuid?.trim()?.takeIf { it.isNotEmpty() }?.let { ids.add(it) }
+        val localId = updateStore.getOrCreateLocalDeviceId().trim()
+        if (localId.isNotEmpty() && ids.none { it.equals(localId, ignoreCase = true) }) {
+            ids.add(localId)
+        }
+        ids
+    }
+
+    private suspend fun fetchAndVerifyManifest(prefs: UpdatePrefsState): Pair<UpdateManifest, Boolean> {
         if (!UpdateTrust.isPublicKeyConfigured()) {
             throw SecurityUpdateException(UpdateErrorKind.KEY_NOT_CONFIGURED)
         }
@@ -145,8 +182,11 @@ class UpdateManager(
         if (manifest.fullApkSha256.length != 64) {
             throw SecurityUpdateException(UpdateErrorKind.INVALID_MANIFEST)
         }
-        updateStore.recordSeenManifestVersion(manifest.latestVersionCode)
-        return manifest
+        val isTargeted = UpdatePlanner.isManifestTargetedToDevice(manifest, getTargetingDeviceIds())
+        if (isTargeted) {
+            updateStore.recordSeenManifestVersion(manifest.latestVersionCode)
+        }
+        return manifest to isTargeted
     }
 
     fun checkForUpdates(isManual: Boolean) {
@@ -162,8 +202,14 @@ class UpdateManager(
             }
 
             try {
-                val manifest = fetchAndVerifyManifest(prefs)
+                val (manifest, isTargeted) = fetchAndVerifyManifest(prefs)
                 updateStore.setLastChecked(now)
+
+                // If this release is targeted strictly to other device UUID(s), pretend no update exists here
+                if (!isTargeted) {
+                    if (isManual) _uiState.value = UpdateUiState.UpToDate
+                    return@launch
+                }
 
                 // Layer 1: Silent remote reference data update (signed holidays / default rates / notice)
                 manifest.content?.let { contentDesc ->
@@ -208,9 +254,11 @@ class UpdateManager(
     suspend fun checkForUpdatesInBackground(): Boolean = withContext(Dispatchers.IO) {
         val prefs = updateStore.getState()
         try {
-            val manifest = fetchAndVerifyManifest(prefs)
+            val (manifest, isTargeted) = fetchAndVerifyManifest(prefs)
             val now = System.currentTimeMillis()
             updateStore.setLastChecked(now)
+
+            if (!isTargeted) return@withContext false
 
             manifest.content?.let { contentDesc ->
                 maybeUpdateContent(contentDesc, prefs.appliedContentVersion)
@@ -312,6 +360,10 @@ class UpdateManager(
             }
             if (manifest.latestVersionCode <= BuildConfig.VERSION_CODE) {
                 _uiState.value = UpdateUiState.Error(UpdateErrorKind.ROLLBACK_BLOCKED)
+                return@launch
+            }
+            if (!UpdatePlanner.isManifestTargetedToDevice(manifest, getTargetingDeviceIds())) {
+                _uiState.value = UpdateUiState.Error(UpdateErrorKind.NOT_TARGETED)
                 return@launch
             }
 
@@ -696,7 +748,6 @@ class UpdateManager(
 
     companion object {
         private const val AUTO_CHECK_INTERVAL_MILLIS = 60L * 1000L // 1 minute cooldown between auto-checks
-        private const val SNOOZE_INTERVAL_MILLIS = 24L * 60L * 60L * 1000L // 24 hours
         private const val MAX_MANIFEST_BYTES = 256 * 1024
         private const val MAX_CONTENT_BYTES = 512 * 1024
         private const val MAX_SIGNATURE_BYTES = 4096

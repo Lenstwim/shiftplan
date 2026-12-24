@@ -25,6 +25,7 @@ object UpdateNotifier {
     const val CHANNEL_ID = "shiftplan_updates"
     const val NOTIFICATION_ID = 77_001
     private const val ALARM_REQUEST_CODE = 77_002
+    private const val SNOOZE_ALARM_REQUEST_CODE = 77_003
 
     const val ACTION_DAILY_UPDATE_CHECK = "ua.ami.shiftplan.ACTION_DAILY_UPDATE_CHECK"
     const val ACTION_PREVIEW_UPDATE_NOTIFICATION = "ua.ami.shiftplan.ACTION_PREVIEW_UPDATE_NOTIFICATION"
@@ -74,6 +75,44 @@ object UpdateNotifier {
                 AlarmManager.INTERVAL_DAY,
                 pi,
             )
+        }
+    }
+
+    fun scheduleSnoozeRecheck(context: Context, delayMillis: Long) {
+        val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
+        val intent = Intent(context, UpdateCheckReceiver::class.java).apply {
+            action = ACTION_DAILY_UPDATE_CHECK
+        }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            SNOOZE_ALARM_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val triggerAt = System.currentTimeMillis() + delayMillis.coerceAtLeast(60_000L)
+        runCatching {
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                triggerAt,
+                pi,
+            )
+        }
+    }
+
+    fun cancelSnoozeRecheck(context: Context) {
+        val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
+        val intent = Intent(context, UpdateCheckReceiver::class.java).apply {
+            action = ACTION_DAILY_UPDATE_CHECK
+        }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            SNOOZE_ALARM_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+        ) ?: return
+        runCatching {
+            alarmManager.cancel(pi)
+            pi.cancel()
         }
     }
 

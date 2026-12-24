@@ -32,6 +32,7 @@ data class UpdateManifest(
     val fullApkSha256: String,
     val patches: List<PatchDescriptor> = emptyList(),
     val content: ContentDescriptor? = null,
+    val targetDeviceUuids: List<String> = emptyList(),
 ) {
     fun localizedChangelog(languageCode: String = Locale.getDefault().language): List<String> {
         val code = languageCode.lowercase(Locale.ROOT)
@@ -119,6 +120,7 @@ enum class UpdateErrorKind {
     KEY_NOT_CONFIGURED,
     ROLLBACK_BLOCKED,
     HOST_BLOCKED,
+    NOT_TARGETED,
 }
 
 sealed interface UpdateUiState {
@@ -214,6 +216,24 @@ object UpdatePlanner {
         return UpdateTrust.isAllowedOfficialUrl(url)
     }
 
+    /**
+     * Checks whether a signed update manifest applies to this device.
+     * - Empty targetDeviceUuids = public release for everyone.
+     * - Non-empty targetDeviceUuids = strictly restricted to matching UUIDs (fail-closed if malformed).
+     */
+    fun isManifestTargetedToDevice(manifest: UpdateManifest, deviceIds: Collection<String>): Boolean {
+        if (manifest.targetDeviceUuids.isEmpty()) return true
+        val normalizedTargets = manifest.targetDeviceUuids
+            .map { it.trim().lowercase(Locale.ROOT) }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        if (normalizedTargets.isEmpty()) return false
+        return deviceIds.any { raw ->
+            val candidate = raw.trim().lowercase(Locale.ROOT)
+            candidate.isNotEmpty() && candidate in normalizedTargets
+        }
+    }
+
     fun formatSizeMb(bytes: Long): String {
         if (bytes <= 0L) return "—"
         return when {
@@ -223,3 +243,42 @@ object UpdatePlanner {
         }
     }
 }
+
+data class UpdateSnoozeOption(
+    val durationMillis: Long,
+    val isQuickChip: Boolean = false,
+)
+
+object UpdateSnoozeOptions {
+    private const val MINUTE_MS = 60L * 1000L
+    private const val HOUR_MS = 60L * MINUTE_MS
+    private const val DAY_MS = 24L * HOUR_MS
+
+    const val MIN_DURATION_MILLIS: Long = 10L * MINUTE_MS
+    const val MAX_DURATION_MILLIS: Long = 10L * DAY_MS
+    const val DEFAULT_DURATION_MILLIS: Long = 1L * DAY_MS
+
+    val steps: List<UpdateSnoozeOption> = listOf(
+        UpdateSnoozeOption(10L * MINUTE_MS, isQuickChip = true),
+        UpdateSnoozeOption(30L * MINUTE_MS),
+        UpdateSnoozeOption(1L * HOUR_MS, isQuickChip = true),
+        UpdateSnoozeOption(3L * HOUR_MS),
+        UpdateSnoozeOption(6L * HOUR_MS),
+        UpdateSnoozeOption(12L * HOUR_MS),
+        UpdateSnoozeOption(1L * DAY_MS, isQuickChip = true),
+        UpdateSnoozeOption(2L * DAY_MS),
+        UpdateSnoozeOption(3L * DAY_MS, isQuickChip = true),
+        UpdateSnoozeOption(5L * DAY_MS),
+        UpdateSnoozeOption(7L * DAY_MS),
+        UpdateSnoozeOption(10L * DAY_MS, isQuickChip = true),
+    )
+
+    val quickChips: List<UpdateSnoozeOption> = steps.filter { it.isQuickChip }
+
+    val defaultIndex: Int = steps.indexOfFirst { it.durationMillis == DEFAULT_DURATION_MILLIS }
+        .coerceAtLeast(0)
+
+    fun clamp(durationMillis: Long): Long =
+        durationMillis.coerceIn(MIN_DURATION_MILLIS, MAX_DURATION_MILLIS)
+}
+

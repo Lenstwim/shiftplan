@@ -619,8 +619,14 @@ fun MainScreen(container: AppContainer) {
         onOpenInstallPermission = {
             container.updateManager.openInstallPermissionSettings(context)
         },
-        onSnooze = { versionCode ->
-            container.updateManager.snooze(versionCode)
+        onSnooze = { versionCode, durationMillis ->
+            val applied = container.updateManager.snooze(versionCode, durationMillis)
+            val label = ua.ami.shiftplan.ui.update.formatSnoozeDuration(context, applied)
+            Toast.makeText(
+                context,
+                context.getString(R.string.update_snooze_confirmed, label),
+                Toast.LENGTH_SHORT,
+            ).show()
         },
         onSkip = { versionCode ->
             container.updateManager.skipVersion(versionCode)

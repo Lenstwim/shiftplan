@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.util.UUID
 
 private val Context.updateDataStore: DataStore<Preferences> by preferencesDataStore(name = "shiftplan_updates")
 
@@ -25,6 +26,7 @@ data class UpdatePrefsState(
     val cachedContentJson: String = "",
     val lastRunVersionCode: Int = 0,
     val maxSeenManifestVersion: Int = 0,
+    val localDeviceId: String = "",
 )
 
 class UpdateStore(private val context: Context) {
@@ -36,6 +38,7 @@ class UpdateStore(private val context: Context) {
         val CONTENT_JSON = stringPreferencesKey("cached_content_json")
         val LAST_RUN_VERSION = intPreferencesKey("last_run_version_code")
         val MAX_SEEN_MANIFEST_VERSION = intPreferencesKey("max_seen_manifest_version")
+        val LOCAL_DEVICE_ID = stringPreferencesKey("local_update_device_id")
     }
 
     // Repository URL is permanently pinned to UpdateTrust.OFFICIAL_MANIFEST_URL
@@ -50,6 +53,7 @@ class UpdateStore(private val context: Context) {
             cachedContentJson = p[Keys.CONTENT_JSON].orEmpty(),
             lastRunVersionCode = p[Keys.LAST_RUN_VERSION] ?: 0,
             maxSeenManifestVersion = p[Keys.MAX_SEEN_MANIFEST_VERSION] ?: 0,
+            localDeviceId = p[Keys.LOCAL_DEVICE_ID].orEmpty(),
         )
     }
 
@@ -88,5 +92,23 @@ class UpdateStore(private val context: Context) {
                 p[Keys.MAX_SEEN_MANIFEST_VERSION] = versionCode
             }
         }
+    }
+
+    /**
+     * Lazily generates and persists a random local-only UUID for targeted test updates.
+     * Never sent over the network; compared only locally against signed update-manifest.json.
+     */
+    suspend fun getOrCreateLocalDeviceId(): String {
+        var resolved = ""
+        context.updateDataStore.edit { p ->
+            val existing = p[Keys.LOCAL_DEVICE_ID].orEmpty().trim()
+            if (existing.isNotEmpty()) {
+                resolved = existing
+            } else {
+                resolved = UUID.randomUUID().toString()
+                p[Keys.LOCAL_DEVICE_ID] = resolved
+            }
+        }
+        return resolved
     }
 }

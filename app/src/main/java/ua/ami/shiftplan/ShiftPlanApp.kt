@@ -36,7 +36,7 @@ class AppContainer(context: Application) {
     val deviceStore: DeviceStore = DeviceStore(context)
     val deviceApiClient: DeviceApiClient = DeviceApiClient(context, deviceStore)
     val updateStore: UpdateStore = UpdateStore(context)
-    val updateManager: UpdateManager = UpdateManager(context, updateStore, settingsStore, backupManager)
+    val updateManager: UpdateManager = UpdateManager(context, updateStore, settingsStore, backupManager, deviceStore)
     val pendingShortcutAction = MutableStateFlow<String?>(null)
 }
 

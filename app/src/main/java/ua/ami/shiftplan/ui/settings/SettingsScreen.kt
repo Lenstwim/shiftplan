@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.CurrencyExchange
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Language
@@ -55,8 +56,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -75,6 +78,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -116,6 +120,13 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     val settings by container.settingsStore.settingsFlow.collectAsStateWithLifecycle(initialValue = null)
     val extrasState by container.extrasStore.stateFlow.collectAsStateWithLifecycle(initialValue = null)
+    val updatePrefs by container.updateManager.prefsFlow.collectAsStateWithLifecycle(initialValue = null)
+    val deviceState by container.deviceStore.stateFlow.collectAsStateWithLifecycle(
+        initialValue = ua.ami.shiftplan.data.device.DeviceState()
+    )
+    LaunchedEffect(Unit) {
+        container.updateManager.getOrCreateLocalDeviceId()
+    }
     val currentSettings = settings ?: return
 
     // All Settings categories collapsed by default; survive rotation via rememberSaveable
@@ -898,6 +909,37 @@ fun SettingsScreen(
                     },
                     modifier = Modifier.testTag("settings_check_updates"),
                 )
+                val snoozedUntil = updatePrefs?.snoozedUntilMillis ?: 0L
+                val isSnoozed = snoozedUntil > System.currentTimeMillis()
+                if (isSnoozed) {
+                    val formattedUntil = remember(snoozedUntil) {
+                        java.time.Instant.ofEpochMilli(snoozedUntil)
+                            .atZone(java.time.ZoneId.systemDefault())
+                            .format(java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm"))
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_update_snoozed_until, formattedUntil),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            onClick = { container.updateManager.clearSnooze() },
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("settings_clear_update_snooze"),
+                        ) {
+                            Text(stringResource(R.string.settings_update_snooze_reset))
+                        }
+                    }
+                }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 Row(
                     modifier = Modifier
@@ -929,6 +971,58 @@ fun SettingsScreen(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
+                    }
+                }
+                val updateDeviceId = deviceState.deviceUuid.ifBlank { updatePrefs?.localDeviceId.orEmpty() }
+                if (updateDeviceId.isNotBlank()) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.settings_update_device_id_title),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = updateDeviceId,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_update_device_id_hint),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                                        as android.content.ClipboardManager
+                                    cm.setPrimaryClip(
+                                        android.content.ClipData.newPlainText("ShiftPlan Device ID", updateDeviceId)
+                                    )
+                                    Toast.makeText(context, R.string.device_uuid_copied, Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.testTag("copy_update_device_id_btn"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = stringResource(R.string.device_uuid_copy),
+                                )
+                            }
+                        }
                     }
                 }
             }

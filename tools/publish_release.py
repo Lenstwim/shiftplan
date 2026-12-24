@@ -196,6 +196,64 @@ def release_exists(repo: str, tag: str) -> bool:
     return res.returncode == 0
 
 
+def promote_release(repo: str, tag: str, sig_key_path: Path, root: Path) -> int:
+    """Removes targetDeviceUuids from an existing GitHub Release manifest, re-signs, and re-uploads."""
+    if not release_exists(repo, tag):
+        print(f"Error: release {tag} not found on {repo}", file=sys.stderr)
+        return 1
+    if not sig_key_path.is_file():
+        print(f"Error: signing key not found: {sig_key_path}", file=sys.stderr)
+        return 1
+
+    import base64
+    sys.path.insert(0, str(root / "tools"))
+    import make_shiftplan_release as msr
+
+    with tempfile.TemporaryDirectory(prefix="shiftplan_promote_") as tmp_str:
+        tmp_dir = Path(tmp_str)
+        run_cmd(
+            [
+                "gh", "release", "download", tag,
+                "--repo", repo,
+                "--pattern", "update-manifest.json",
+                "--dir", str(tmp_dir),
+            ],
+            cwd=root,
+        )
+        manifest_path = tmp_dir / "update-manifest.json"
+        if not manifest_path.is_file():
+            print(f"Error: update-manifest.json missing in release {tag}", file=sys.stderr)
+            return 1
+
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        prev_targets = manifest.pop("targetDeviceUuids", None)
+        if not prev_targets:
+            print(f"Release {tag} is already public (no targetDeviceUuids restriction).")
+            return 0
+
+        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        sig = msr.sign_file_ecdsa(manifest_path, sig_key_path)
+        pub_b64 = base64.b64encode(msr._extract_pub_der_from_private(sig_key_path)).decode("ascii")
+        if not msr.verify_file_ecdsa(manifest_path, sig, pub_b64):
+            print("Error: signature self-check failed while promoting manifest", file=sys.stderr)
+            return 1
+        sig_path = tmp_dir / "update-manifest.json.sig"
+        sig_path.write_text(sig + "\n", encoding="utf-8")
+
+        run_cmd(
+            [
+                "gh", "release", "upload", tag,
+                "--repo", repo,
+                "--clobber",
+                str(manifest_path),
+                str(sig_path),
+            ],
+            cwd=root,
+        )
+    print(f"\nPromoted {tag} to ALL devices (removed targetDeviceUuids: {', '.join(prev_targets)}).")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build ShiftPlan locally, generate delta patches, and publish to GitHub Releases.")
     parser.add_argument("--repo", default=DEFAULT_REPO, help=f"GitHub repo slug (default: {DEFAULT_REPO})")
@@ -224,6 +282,18 @@ def main() -> int:
         action="store_true",
         help="Allow building an unsigned manifest for local experiments only (hardened apps will reject it)",
     )
+    parser.add_argument(
+        "--target-device",
+        action="append",
+        default=[],
+        help="Restrict this release strictly to specific device UUID(s) (repeatable or comma-separated)",
+    )
+    parser.add_argument(
+        "--promote",
+        default=None,
+        metavar="TAG",
+        help="Remove targetDeviceUuids from an existing GitHub Release (e.g. v1.0.8), re-sign, and open it to ALL devices",
+    )
     args = parser.parse_args()
 
     root = repo_root()
@@ -231,6 +301,20 @@ def main() -> int:
     if not build_gradle.is_file():
         print(f"Error: {build_gradle} not found.", file=sys.stderr)
         return 1
+
+    if args.promote:
+        try:
+            ensure_gh_ready(args.repo)
+        except RuntimeError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        env_sig_key = os.environ.get("UPDATE_SIGNING_KEY_PATH", "").strip()
+        sig_key_path = args.private_key or (
+            Path(env_sig_key).expanduser().resolve()
+            if env_sig_key
+            else (root / "release-signing" / "update_private_key.pem")
+        )
+        return promote_release(args.repo, args.promote.strip(), sig_key_path, root)
 
     if not args.dry_run:
         try:
@@ -397,6 +481,8 @@ def main() -> int:
 
         if sig_key_path is not None:
             cmd.extend(["--private-key", str(sig_key_path), "--require-signature"])
+        for td in args.target_device:
+            cmd.extend(["--target-device", td])
 
         run_cmd(cmd, cwd=root)
 
@@ -440,8 +526,12 @@ def main() -> int:
         )
 
     print(f"\nDone! Published: https://github.com/{args.repo}/releases/tag/{tag}")
-    print("Phones will automatically detect this update from:")
-    print(f"  https://github.com/{args.repo}/releases/latest/download/update-manifest.json")
+    if args.target_device:
+        print(f"Targeted release ONLY for device UUID(s): {', '.join(args.target_device)}")
+        print(f"When verified, open it to everyone with: python tools/publish_release.py --promote {tag}")
+    else:
+        print("Phones will automatically detect this update from:")
+        print(f"  https://github.com/{args.repo}/releases/latest/download/update-manifest.json")
     return 0
 
 

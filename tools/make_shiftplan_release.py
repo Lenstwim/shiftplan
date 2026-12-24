@@ -31,6 +31,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -38,6 +39,26 @@ import sys
 import tempfile
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
+
+UUID_RE = re.compile(
+    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+)
+
+
+def parse_target_devices(raw_values: List[str]) -> List[str]:
+    result: List[str] = []
+    seen = set()
+    for raw in raw_values:
+        for part in raw.split(","):
+            candidate = part.strip().lower()
+            if not candidate:
+                continue
+            if not UUID_RE.match(candidate):
+                raise ValueError(f"Invalid device UUID for --target-device: {candidate}")
+            if candidate not in seen:
+                seen.add(candidate)
+                result.append(candidate)
+    return result
 
 MAGIC = b"SPDF1\x00"
 FORMAT_VERSION = 1
@@ -329,7 +350,19 @@ def main() -> int:
         action="store_true",
         help="Fail if no private signing key is available",
     )
+    parser.add_argument(
+        "--target-device",
+        action="append",
+        default=[],
+        help="Restrict this release strictly to specific device UUID(s) (repeatable or comma-separated)",
+    )
     args = parser.parse_args()
+
+    try:
+        target_device_uuids = parse_target_devices(args.target_device)
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
 
     if not args.new_apk.is_file():
         print(f"Error: new APK not found: {args.new_apk}", file=sys.stderr)
@@ -459,6 +492,9 @@ def main() -> int:
     }
     if content_desc is not None:
         manifest["content"] = content_desc
+    if target_device_uuids:
+        manifest["targetDeviceUuids"] = target_device_uuids
+        print(f"Targeted release ONLY for device UUID(s): {', '.join(target_device_uuids)}")
 
     manifest_path = args.out_dir / "update-manifest.json"
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

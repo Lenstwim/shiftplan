@@ -1,9 +1,17 @@
 package ua.ami.shiftplan.ui.update
 
+import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,22 +27,29 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -55,19 +70,38 @@ import ua.ami.shiftplan.R
 import ua.ami.shiftplan.data.update.UpdateErrorKind
 import ua.ami.shiftplan.data.update.UpdatePlanner
 import ua.ami.shiftplan.data.update.UpdateSelection
+import ua.ami.shiftplan.data.update.UpdateSnoozeOptions
 import ua.ami.shiftplan.data.update.UpdateUiState
 import ua.ami.shiftplan.ui.theme.BrandPrimary
 import ua.ami.shiftplan.ui.theme.BrandPrimaryContainer
 import ua.ami.shiftplan.ui.theme.ErrorRed
 import ua.ami.shiftplan.ui.theme.HeaderSlate
+import kotlin.math.roundToInt
 
+fun formatSnoozeDuration(context: Context, durationMillis: Long): String {
+    val totalMinutes = (durationMillis / 60_000L).coerceAtLeast(10L)
+    return when {
+        totalMinutes < 60L -> context.getString(R.string.update_snooze_minutes, totalMinutes.toInt())
+        totalMinutes % (24L * 60L) == 0L -> context.getString(
+            R.string.update_snooze_days,
+            (totalMinutes / (24L * 60L)).toInt(),
+        )
+        totalMinutes % 60L == 0L -> context.getString(
+            R.string.update_snooze_hours,
+            (totalMinutes / 60L).toInt(),
+        )
+        else -> context.getString(R.string.update_snooze_minutes, totalMinutes.toInt())
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun UpdateHostDialog(
     state: UpdateUiState,
     onStartUpdate: (forceFullApk: Boolean) -> Unit,
     onInstall: () -> Unit,
     onOpenInstallPermission: () -> Unit,
-    onSnooze: (versionCode: Int) -> Unit,
+    onSnooze: (versionCode: Int, durationMillis: Long) -> Unit,
     onSkip: (versionCode: Int) -> Unit,
     onDismiss: () -> Unit,
     onOpenSourceConfig: (() -> Unit)? = null,
@@ -127,8 +161,17 @@ fun UpdateHostDialog(
             )
         }
         is UpdateUiState.Available -> {
+            val context = LocalContext.current
             val changelog = state.manifest.localizedChangelog()
             val isPatch = state.selection is UpdateSelection.Patch
+            var showSnoozePicker by remember(state.manifest.latestVersionCode) { mutableStateOf(false) }
+            var selectedSnoozeIndex by remember(state.manifest.latestVersionCode) {
+                mutableIntStateOf(UpdateSnoozeOptions.defaultIndex)
+            }
+            val selectedSnoozeOption = UpdateSnoozeOptions.steps[selectedSnoozeIndex]
+            val selectedDurationLabel = remember(selectedSnoozeOption.durationMillis, context) {
+                formatSnoozeDuration(context, selectedSnoozeOption.durationMillis)
+            }
             Dialog(
                 onDismissRequest = { if (!state.isMandatory) onDismiss() },
                 properties = DialogProperties(
@@ -185,13 +228,16 @@ fun UpdateHostDialog(
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
                                     )
-                                    if (state.isPreview) {
+                                    if (state.isPreview || state.manifest.targetDeviceUuids.isNotEmpty()) {
                                         Surface(
                                             color = BrandPrimary.copy(alpha = 0.25f),
                                             shape = RoundedCornerShape(6.dp),
                                         ) {
                                             Text(
-                                                text = stringResource(R.string.update_preview_badge),
+                                                text = stringResource(
+                                                    if (state.isPreview) R.string.update_preview_badge
+                                                    else R.string.update_targeted_badge
+                                                ),
                                                 color = Color.White,
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.Bold,
@@ -211,6 +257,7 @@ fun UpdateHostDialog(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
                                 .padding(horizontal = 18.dp, vertical = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
@@ -242,9 +289,7 @@ fun UpdateHostDialog(
 
                             if (changelog.isNotEmpty()) {
                                 Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .verticalScroll(rememberScrollState()),
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     Text(
@@ -293,10 +338,127 @@ fun UpdateHostDialog(
                                         )
                                     }
                                     TextButton(
-                                        onClick = { onSnooze(state.manifest.latestVersionCode) },
-                                        modifier = Modifier.height(48.dp),
+                                        onClick = { showSnoozePicker = !showSnoozePicker },
+                                        modifier = Modifier
+                                            .height(48.dp)
+                                            .testTag("update_snooze_button"),
                                     ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Schedule,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
                                         Text(stringResource(R.string.update_action_later))
+                                    }
+                                }
+
+                                AnimatedVisibility(
+                                    visible = showSnoozePicker,
+                                    enter = expandVertically() + fadeIn(),
+                                    exit = shrinkVertically() + fadeOut(),
+                                ) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("update_snooze_picker"),
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.update_snooze_title),
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                                Text(
+                                                    text = selectedDurationLabel,
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = BrandPrimary,
+                                                )
+                                            }
+
+                                            FlowRow(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalArrangement = Arrangement.spacedBy(0.dp),
+                                            ) {
+                                                UpdateSnoozeOptions.quickChips.forEach { option ->
+                                                    val stepIndex = UpdateSnoozeOptions.steps.indexOf(option)
+                                                    val isSelected = selectedSnoozeIndex == stepIndex
+                                                    FilterChip(
+                                                        selected = isSelected,
+                                                        onClick = { selectedSnoozeIndex = stepIndex },
+                                                        label = {
+                                                            Text(
+                                                                text = formatSnoozeDuration(context, option.durationMillis),
+                                                                style = MaterialTheme.typography.labelMedium,
+                                                            )
+                                                        },
+                                                        colors = FilterChipDefaults.filterChipColors(
+                                                            selectedContainerColor = BrandPrimaryContainer,
+                                                            selectedLabelColor = Color(0xFF053830),
+                                                        ),
+                                                        modifier = Modifier
+                                                            .minimumInteractiveComponentSize()
+                                                            .testTag("snooze_chip_${option.durationMillis / 60_000L}"),
+                                                    )
+                                                }
+                                            }
+
+                                            Slider(
+                                                value = selectedSnoozeIndex.toFloat(),
+                                                onValueChange = { raw ->
+                                                    selectedSnoozeIndex = raw.roundToInt()
+                                                        .coerceIn(0, UpdateSnoozeOptions.steps.lastIndex)
+                                                },
+                                                valueRange = 0f..UpdateSnoozeOptions.steps.lastIndex.toFloat(),
+                                                steps = UpdateSnoozeOptions.steps.size - 2,
+                                                colors = SliderDefaults.colors(
+                                                    thumbColor = BrandPrimary,
+                                                    activeTrackColor = BrandPrimary,
+                                                    activeTickColor = Color.Transparent,
+                                                    inactiveTickColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f),
+                                                ),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .testTag("update_snooze_slider"),
+                                            )
+
+                                            OutlinedButton(
+                                                onClick = {
+                                                    onSnooze(
+                                                        state.manifest.latestVersionCode,
+                                                        selectedSnoozeOption.durationMillis,
+                                                    )
+                                                },
+                                                shape = RoundedCornerShape(10.dp),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(48.dp)
+                                                    .testTag("update_snooze_confirm_button"),
+                                            ) {
+                                                Text(
+                                                    text = stringResource(
+                                                        R.string.update_snooze_confirm,
+                                                        selectedDurationLabel,
+                                                    ),
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = BrandPrimary,
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -478,6 +640,7 @@ fun UpdateHostDialog(
                 UpdateErrorKind.KEY_NOT_CONFIGURED -> context.getString(R.string.update_error_key_not_set)
                 UpdateErrorKind.ROLLBACK_BLOCKED -> context.getString(R.string.update_error_rollback)
                 UpdateErrorKind.HOST_BLOCKED -> context.getString(R.string.update_error_host_blocked)
+                UpdateErrorKind.NOT_TARGETED -> context.getString(R.string.update_error_not_targeted)
                 UpdateErrorKind.NETWORK -> context.getString(R.string.update_error_network, state.detail)
             }
             AlertDialog(
