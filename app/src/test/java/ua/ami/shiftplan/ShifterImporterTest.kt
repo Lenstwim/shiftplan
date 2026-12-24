@@ -229,6 +229,158 @@ class ShifterImporterTest {
         assertEquals("base\nextra", ShifterParser.mergeNotes("base\nextra", "extra"))
     }
 
+    @Test
+    fun `globus_backup imports exact 2026 monthly hours 1763 total preserves zero-hour labels and rejects txt`() =
+        kotlinx.coroutines.runBlocking {
+            val dumpCandidates = listOf(
+                File("../public/assets/aistudio/globus_backup_8f3e9a13.txt"),
+                File("public/assets/aistudio/globus_backup_8f3e9a13.txt"),
+            )
+            val dumpFile = dumpCandidates.firstOrNull { it.exists() }
+                ?: error("Could not locate globus_backup_8f3e9a13.txt")
+
+            // Raw SQL text dump MUST be rejected — importer accepts only real SQLite .Shifter files
+            assertError(ShifterImportError.NOT_SQLITE_FILE) {
+                ShifterParser.parseFromFile(dumpFile)
+            }
+
+            // Build real SQLite .Shifter database by executing the full SQL dump script
+            val shifterDbFile = tempFolder.newFile("globus_calendar.Shifter")
+            val statements = dumpFile.readLines(Charsets.UTF_8)
+                .map { it.trim() }
+                .filter { s ->
+                    s.isNotEmpty() &&
+                        !s.equals("BEGIN TRANSACTION;", ignoreCase = true) &&
+                        !s.equals("COMMIT;", ignoreCase = true) &&
+                        !s.startsWith("PRAGMA ", ignoreCase = true)
+                }
+
+            SQLiteDatabase.openDatabase(
+                shifterDbFile.absolutePath,
+                null,
+                SQLiteDatabase.CREATE_IF_NECESSARY or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
+            ).use { db ->
+                db.beginTransaction()
+                try {
+                    statements.forEach { sql -> db.execSQL(sql) }
+                    db.setTransactionSuccessful()
+                } finally {
+                    db.endTransaction()
+                }
+            }
+
+            val parsed = ShifterParser.parseFromFile(shifterDbFile)
+            assertEquals("Expected all 328 non-empty days (work + zero-hour labels + notes)", 328, parsed.size)
+
+            val hours2026ByMonth = parsed
+                .filter { it.date.year == 2026 }
+                .groupBy { it.date.monthValue }
+                .mapValues { (_, list) -> list.sumOf { it.workedHours ?: 0.0 } }
+
+            val expected2026 = mapOf(
+                1 to 72.0,
+                2 to 164.0,
+                3 to 144.0,
+                4 to 192.0,
+                5 to 144.0,
+                6 to 156.0,
+                7 to 78.0,
+                8 to 89.0,
+                9 to 168.0,
+                10 to 229.0,
+                11 to 173.0,
+                12 to 154.0,
+            )
+            assertEquals("All 12 months of 2026 must be present", expected2026.keys, hours2026ByMonth.keys)
+            expected2026.forEach { (month, expectedHours) ->
+                assertEquals(
+                    "Hours mismatch for 2026-${"%02d".format(month)}",
+                    expectedHours,
+                    hours2026ByMonth[month] ?: -1.0,
+                    0.001,
+                )
+            }
+            val total2026Hours = hours2026ByMonth.values.sum()
+            assertEquals("Total 2026 hours must be 1763", 1763.0, total2026Hours, 0.001)
+
+            val byDate = parsed.associateBy { it.date }
+
+            // Zero-hour days must be preserved with shift texto label as note
+            assertEquals("Вихідний", byDate[LocalDate.of(2026, 1, 23)]?.note)
+            assertNull(byDate[LocalDate.of(2026, 1, 23)]?.workedHours)
+            assertEquals("лікарняний", byDate[LocalDate.of(2026, 3, 13)]?.note)
+            assertEquals("доволена", byDate[LocalDate.of(2026, 6, 26)]?.note)
+            assertEquals("свято", byDate[LocalDate.of(2027, 1, 1)]?.note)
+
+            // Mixed days must preserve BOTH hours AND zero-hour shift label
+            assertEquals(12.0, byDate[LocalDate.of(2026, 4, 6)]?.workedHours ?: -1.0, 0.001)
+            assertEquals("свято", byDate[LocalDate.of(2026, 4, 6)]?.note)
+            assertEquals(8.0, byDate[LocalDate.of(2026, 10, 10)]?.workedHours ?: -1.0, 0.001)
+            assertEquals("Вихідний", byDate[LocalDate.of(2026, 10, 10)]?.note)
+            assertEquals(8.0, byDate[LocalDate.of(2026, 12, 8)]?.workedHours ?: -1.0, 0.001)
+            assertEquals("прибирання", byDate[LocalDate.of(2026, 12, 8)]?.note)
+
+            // Double work shift day (fecha=20260902 -> 2026-10-02, turno1=10h + turno2=1h = 11h)
+            assertEquals(11.0, byDate[LocalDate.of(2026, 10, 2)]?.workedHours ?: -1.0, 0.001)
+            // Reversed mixed day (fecha=20260828 -> 2026-09-28, turno1=свято + turno2=10h)
+            assertEquals(10.0, byDate[LocalDate.of(2026, 9, 28)]?.workedHours ?: -1.0, 0.001)
+            assertEquals("свято", byDate[LocalDate.of(2026, 9, 28)]?.note)
+
+            // HTML-encoded note preserved cleanly
+            assertEquals("7:00 до лікаря на колоноскопію", byDate[LocalDate.of(2027, 1, 7)]?.note)
+            assertNull(byDate[LocalDate.of(2027, 1, 7)]?.workedHours)
+
+            // Manual HH:MM duration & HTML cleaner checks
+            assertEquals(660, ShifterParser.parseDurationMinutes("11:00"))
+            assertEquals(450, ShifterParser.parseDurationMinutes("450"))
+            assertEquals("Тест & <ok>", ShifterParser.cleanHtmlNote("<p dir=\"ltr\">&#1058;&#1077;&#1089;&#1090; &amp; &lt;ok&gt;</p>"))
+
+            // Full Room round-trip via BackupManager: safety backup created & manual entry preserved
+            val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+            val db = androidx.room.Room.inMemoryDatabaseBuilder(
+                context,
+                ua.ami.shiftplan.data.db.AppDatabase::class.java,
+            ).allowMainThreadQueries().build()
+            try {
+                val repo = ua.ami.shiftplan.data.ShiftRepository(db)
+                val manualDate = LocalDate.of(2025, 12, 10)
+                repo.upsertEntry(
+                    DayEntryEntity(
+                        dateEpochDay = manualDate.toEpochDay(),
+                        workedHours = 8.0,
+                        note = "Manual entry",
+                    )
+                )
+                val backupManager = ua.ami.shiftplan.data.backup.BackupManager(
+                    context = context,
+                    repository = repo,
+                    settingsStore = ua.ami.shiftplan.data.prefs.SettingsStore(context),
+                )
+                val plan = ShifterParser.buildImportPlan(parsed, repo.getAllEntries(), emptyList()) { it.shortCode }
+                val result = backupManager.applyShifterImport(plan, emptyMap()).getOrThrow()
+
+                assertEquals(328, result.addedCount)
+                val backupFile = File(File(context.filesDir, "backups"), result.backupFileName)
+                assertTrue("Pre-import safety backup ZIP must exist", backupFile.exists() && backupFile.length() > 0L)
+
+                // Manual entry untouched
+                val manualAfter = repo.getEntry(manualDate)
+                assertNotNull(manualAfter)
+                assertEquals(8.0, manualAfter!!.workedHours!!, 0.001)
+                assertEquals("Manual entry", manualAfter.note)
+
+                // Verify Room monthly sums for 2026
+                expected2026.forEach { (month, expectedHours) ->
+                    val ym = java.time.YearMonth.of(2026, month)
+                    val sum = repo.getEntriesInRange(ym.atDay(1), ym.atEndOfMonth())
+                        .sumOf { it.workedHours ?: 0.0 }
+                    assertEquals("Room hours mismatch for $ym", expectedHours, sum, 0.001)
+                }
+            } finally {
+                db.close()
+            }
+        }
+
     private fun assertError(expected: ShifterImportError, block: () -> Unit) {
         try {
             block()

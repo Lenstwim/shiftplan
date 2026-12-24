@@ -46,6 +46,7 @@ data class ShifterShiftRow(
     val breakMinutes: Int,
     val isManualDuration: Boolean,
     val manualMinutes: Int,
+    val label: String = "",
 )
 
 data class ShifterParsedDay(
@@ -117,6 +118,55 @@ object ShifterParser {
         val minute = parts[1].take(2).toIntOrNull() ?: return null
         if (hour !in 0..23 || minute !in 0..59) return null
         return hour * 60 + minute
+    }
+
+    /**
+     * Parses manual shift duration stored either as "HH:MM" text (e.g. "11:00") or integer minutes (e.g. "450").
+     */
+    fun parseDurationMinutes(raw: String?): Int {
+        if (raw.isNullOrBlank()) return 0
+        val trimmed = raw.trim()
+        if (':' in trimmed) {
+            val parts = trimmed.split(':')
+            if (parts.size >= 2) {
+                val h = parts[0].trim().toIntOrNull() ?: 0
+                val m = parts[1].trim().take(2).toIntOrNull() ?: 0
+                return maxOf(h * 60 + m, 0)
+            }
+        }
+        return maxOf(trimmed.toIntOrNull() ?: 0, 0)
+    }
+
+    private val HTML_TAG_REGEX = Regex("<[^>]+>")
+    private val HTML_ENTITY_REGEX = Regex("&(#x[0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|apos|nbsp);")
+
+    /**
+     * Strips HTML tags and unescapes HTML entities (numeric and common named) from Shifter notes.
+     */
+    fun cleanHtmlNote(raw: String?): String {
+        if (raw.isNullOrBlank()) return ""
+        val withoutTags = HTML_TAG_REGEX.replace(raw, "")
+        val decoded = HTML_ENTITY_REGEX.replace(withoutTags) { match ->
+            val token = match.groupValues[1]
+            when {
+                token.startsWith("#x", ignoreCase = true) -> {
+                    val code = token.substring(2).toIntOrNull(16)
+                    if (code != null && Character.isValidCodePoint(code)) String(Character.toChars(code)) else match.value
+                }
+                token.startsWith("#") -> {
+                    val code = token.substring(1).toIntOrNull(10)
+                    if (code != null && Character.isValidCodePoint(code)) String(Character.toChars(code)) else match.value
+                }
+                token == "amp" -> "&"
+                token == "lt" -> "<"
+                token == "gt" -> ">"
+                token == "quot" -> "\""
+                token == "apos" -> "'"
+                token == "nbsp" -> " "
+                else -> match.value
+            }
+        }
+        return decoded.trim()
     }
 
     /**
@@ -270,6 +320,7 @@ object ShifterParser {
             val breakIdx = cursor.getColumnIndex("tiempoDescanso")
             val manualFlagIdx = cursor.getColumnIndex("calcularTiempoTurnoManual")
             val manualMinutesIdx = cursor.getColumnIndex("tiempoTurno")
+            val textoIdx = cursor.getColumnIndex("texto")
 
             while (cursor.moveToNext()) {
                 val id = cursor.getLongOrNull(idIdx) ?: continue
@@ -282,7 +333,8 @@ object ShifterParser {
                     isSplit = cursor.getBoolInt(splitIdx),
                     breakMinutes = cursor.getIntOrZero(breakIdx),
                     isManualDuration = cursor.getBoolInt(manualFlagIdx),
-                    manualMinutes = cursor.getIntOrZero(manualMinutesIdx),
+                    manualMinutes = parseDurationMinutes(cursor.getStringOrNull(manualMinutesIdx)),
+                    label = cursor.getStringOrNull(textoIdx)?.trim().orEmpty(),
                 )
             }
         }
@@ -315,16 +367,32 @@ object ShifterParser {
                 val date = parseFecha(fechaRaw) ?: continue
 
                 var totalMinutes = 0
-                val shift1 = cursor.getLongOrNull(turno1Idx)?.let { shifts[it] }
-                if (shift1 != null) totalMinutes += shiftMinutes(shift1)
-                totalMinutes += cursor.getIntOrZero(extra1Idx) - cursor.getIntOrZero(early1Idx)
+                val zeroHourLabels = linkedSetOf<String>()
+                for ((tIdx, extraIdx, earlyIdx) in listOf(
+                    Triple(turno1Idx, extra1Idx, early1Idx),
+                    Triple(turno2Idx, extra2Idx, early2Idx),
+                )) {
+                    val shiftId = cursor.getLongOrNull(tIdx)?.takeIf { it > 0L }
+                    val shift = shiftId?.let { shifts[it] }
+                    if (shift != null) {
+                        val minutes = shiftMinutes(shift)
+                        if (minutes > 0) {
+                            totalMinutes += minutes
+                        } else if (shift.label.isNotBlank()) {
+                            zeroHourLabels.add(shift.label)
+                        }
+                    }
+                    totalMinutes += cursor.getIntOrZero(extraIdx) - cursor.getIntOrZero(earlyIdx)
+                }
 
-                val shift2 = cursor.getLongOrNull(turno2Idx)?.let { shifts[it] }
-                if (shift2 != null) totalMinutes += shiftMinutes(shift2)
-                totalMinutes += cursor.getIntOrZero(extra2Idx) - cursor.getIntOrZero(early2Idx)
+                val htmlNote = cleanHtmlNote(cursor.getStringOrNull(notasIdx))
+                var combinedNote = ""
+                zeroHourLabels.forEach { lbl ->
+                    combinedNote = mergeNotes(combinedNote, lbl)
+                }
+                combinedNote = mergeNotes(combinedNote, htmlNote)
 
-                val note = cursor.getStringOrNull(notasIdx)?.trim().orEmpty()
-                if (totalMinutes != 0 || note.isNotBlank()) {
+                if (totalMinutes != 0 || combinedNote.isNotBlank()) {
                     val safeMinutes = maxOf(totalMinutes, 0)
                     val workedHours = if (safeMinutes > 0) roundToTwoDecimals(safeMinutes / 60.0) else null
                     val epoch = date.toEpochDay()
@@ -333,13 +401,13 @@ object ShifterParser {
                         byEpochDay[epoch] = ShifterParsedDay(
                             date = date,
                             workedHours = workedHours,
-                            note = note,
+                            note = combinedNote,
                         )
                     } else {
                         byEpochDay[epoch] = ShifterParsedDay(
                             date = date,
                             workedHours = workedHours ?: previous.workedHours,
-                            note = mergeNotes(previous.note, note),
+                            note = mergeNotes(previous.note, combinedNote),
                         )
                     }
                 }
