@@ -80,6 +80,21 @@ data class WeatherConfig(
 )
 
 @Serializable
+data class PaydayConfig(
+    val dayOfMonth: Int? = null, // 1..31, null = unset (hidden on main screen)
+    val shiftToPrevWorkday: Boolean = true,
+)
+
+@Serializable
+data class CalendarAutoSyncConfig(
+    val enabled: Boolean = false,
+    val calendarId: Long? = null,
+    val calendarName: String = "",
+    val lastSyncMillis: Long = 0L,
+    val lastError: String = "",
+)
+
+@Serializable
 data class ExtrasState(
     val deductions: List<DeductionRule> = emptyList(),
     val payslips: Map<String, PayslipRecord> = emptyMap(),
@@ -92,6 +107,8 @@ data class ExtrasState(
     val rateAlertPercent: Double = 2.0,
     val cloudBackup: CloudBackupConfig = CloudBackupConfig(),
     val weather: WeatherConfig = WeatherConfig(),
+    val payday: PaydayConfig = PaydayConfig(),
+    val calendarAutoSync: CalendarAutoSyncConfig = CalendarAutoSyncConfig(),
 )
 
 /**
@@ -188,5 +205,20 @@ class ExtrasStore(private val context: Context) {
 
     suspend fun dismissAnnouncement(text: String) {
         update { s -> s.copy(dismissedAnnouncement = text) }
+    }
+
+    suspend fun updatePayday(dayOfMonth: Int?, shiftToPrevWorkday: Boolean) {
+        update { s ->
+            s.copy(
+                payday = PaydayConfig(
+                    dayOfMonth = dayOfMonth?.coerceIn(1, 31),
+                    shiftToPrevWorkday = shiftToPrevWorkday,
+                )
+            )
+        }
+    }
+
+    suspend fun updateCalendarAutoSync(transform: (CalendarAutoSyncConfig) -> CalendarAutoSyncConfig) {
+        update { s -> s.copy(calendarAutoSync = transform(s.calendarAutoSync)) }
     }
 }

@@ -510,4 +510,52 @@
     <string name="weather_rain">Rain</string>
     <string name="weather_snow">Snow</string>
     <string name="weather_storm">Thunderstorm</string>
+
+    <!-- Collapsible sections & About -->
+    <string name="cd_expand_section">Expand section</string>
+    <string name="cd_collapse_section">Collapse section</string>
+    <string name="about_section_title">About</string>
+    <string name="about_authors_caption">ShiftPlan was created by Ami and Ryoni</string>
+
+    <!-- Payday countdown -->
+    <string name="payday_section_title">Payday</string>
+    <string name="payday_day_label">Day of month (1–31)</string>
+    <string name="payday_day_hint">Leave empty to hide</string>
+    <string name="payday_shift_workday_label">Shift weekend/holiday payday to previous workday</string>
+    <string name="payday_today">Payday is today</string>
+    <string name="payday_in_days">Payday in %1$d d</string>
+    <string name="payday_cell_badge">PAY</string>
+
+    <!-- Empty state polish -->
+    <string name="stats_empty_hint">Add shifts or work hours on the Month tab to see your salary breakdown.</string>
+
+    <!-- Google Calendar one-way auto-sync -->
+    <string name="auto_sync_toggle_title">Auto-sync (ShiftPlan → Calendar)</string>
+    <string name="auto_sync_toggle_desc">One-way: new, edited, and deleted shifts sync to the selected calendar. Other events are untouched.</string>
+    <string name="auto_sync_select_writable_first">Select a writable calendar first</string>
+    <string name="auto_sync_last_time">Last sync: %1$s</string>
+    <string name="auto_sync_error_permission">Calendar permission was revoked. Please grant access again.</string>
+    <string name="auto_sync_error_calendar_deleted">The selected calendar was deleted or is unavailable. Please choose another.</string>
+
+    <!-- Device registration, consent & inbox news -->
+    <string name="news_channel_name">ShiftPlan news &amp; notices</string>
+    <string name="news_section_title">News &amp; notices</string>
+    <string name="news_empty">No messages yet.</string>
+    <string name="news_open">Open messages</string>
+    <string name="news_open_unread">Messages (%1$d)</string>
+    <string name="news_refresh">Refresh messages</string>
+    <string name="news_refreshed">Messages updated</string>
+    <string name="device_consent_title">Receive news &amp; updates?</string>
+    <string name="device_consent_body">Optionally allow ShiftPlan to receive announcements and new version notices from our server.</string>
+    <string name="device_consent_fields">Only sent: random UUID, manufacturer &amp; model, Android version, and ShiftPlan version. Calendar and salary data are never sent.</string>
+    <string name="device_consent_optional">Optional — you can disable and delete your data anytime in Settings.</string>
+    <string name="device_consent_accept">Enable</string>
+    <string name="device_consent_decline">Not now</string>
+    <string name="device_uuid_label">Device UUID</string>
+    <string name="device_uuid_copy">Copy UUID</string>
+    <string name="device_uuid_copied">UUID copied</string>
+    <string name="device_delete_my_data">Delete my data</string>
+    <string name="device_delete_confirm_body">This removes your device record and delivery history from the server and turns off notices. Your local calendar stays untouched.</string>
+    <string name="device_registered_toast">Notices enabled</string>
+    <string name="device_deleted_toast">Device data deleted</string>
 </resources>

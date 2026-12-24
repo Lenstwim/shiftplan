@@ -31,10 +31,20 @@ data class DeviceCalendarInfo(
     val isPrimary: Boolean = false,
 )
 
+data class CalendarAutoSyncSummary(
+    val inserted: Int,
+    val updated: Int,
+    val deleted: Int,
+)
+
+class CalendarPermissionRevokedException : IllegalStateException("Calendar permission revoked")
+class CalendarNotFoundException : IllegalStateException("Selected calendar was deleted or is read-only")
+
 object CalendarSyncManager {
     private const val EVENT_TAG = "[ShiftPlan]"
     private const val GOOGLE_ACCOUNT_TYPE = "com.google"
 
+    private val DATE_TAG_REGEX = Regex("""date=(\d{4}-\d{2}-\d{2})""", RegexOption.IGNORE_CASE)
     private val HOURS_TAG_REGEX = Regex("""hours=([0-9]+(?:[.,][0-9]+)?)""", RegexOption.IGNORE_CASE)
     private val STATUS_TAG_REGEX = Regex("""status=([^\s]+)""", RegexOption.IGNORE_CASE)
     private val CODE_TAG_REGEX = Regex("""code=([^\s]+)""", RegexOption.IGNORE_CASE)
@@ -157,6 +167,7 @@ object CalendarSyncManager {
             }
             val desc = buildString {
                 append(EVENT_TAG)
+                append(" date=$date")
                 if (workedHours != null) {
                     append(" hours=${formatHoursCompact(workedHours)}")
                 }
@@ -185,6 +196,180 @@ object CalendarSyncManager {
             }
         }
         inserted
+    }
+
+    /**
+     * One-way deterministic sync (App -> Calendar ONLY).
+     * - Updates existing [ShiftPlan] events in place
+     * - Deletes removed/cleared [ShiftPlan] events and deduplicates prior manual exports
+     * - Never modifies or deletes events without the [ShiftPlan] tag
+     * - Throws [CalendarPermissionRevokedException] or [CalendarNotFoundException] on failure
+     */
+    suspend fun syncAllShiftsOneWay(
+        context: Context,
+        calendarId: Long,
+        entries: List<DayEntryEntity>,
+        shifts: List<ShiftTypeEntity>,
+    ): CalendarAutoSyncSummary = withContext(Dispatchers.IO) {
+        val hasRead = androidx.core.content.ContextCompat.checkSelfPermission(
+            context, android.Manifest.permission.READ_CALENDAR,
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val hasWrite = androidx.core.content.ContextCompat.checkSelfPermission(
+            context, android.Manifest.permission.WRITE_CALENDAR,
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!hasRead || !hasWrite) {
+            throw CalendarPermissionRevokedException()
+        }
+
+        // Verify target calendar still exists and is writable
+        val calExists = context.contentResolver.query(
+            CalendarContract.Calendars.CONTENT_URI,
+            arrayOf(
+                CalendarContract.Calendars._ID,
+                CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL,
+                CalendarContract.Calendars.DELETED,
+            ),
+            "${CalendarContract.Calendars._ID} = ?",
+            arrayOf(calendarId.toString()),
+            null,
+        )?.use { cursor ->
+            if (!cursor.moveToFirst()) return@use false
+            val access = cursor.getInt(1)
+            val deleted = cursor.getInt(2)
+            deleted == 0 && access >= CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR
+        } ?: false
+
+        if (!calExists) {
+            throw CalendarNotFoundException()
+        }
+
+        // Index ALL existing [ShiftPlan]-owned events in this calendar
+        data class ExistingEvent(val id: Long, val title: String, val description: String, val dtStart: Long)
+        val existingByDate = mutableMapOf<LocalDate, ExistingEvent>()
+        var deletedCount = 0
+
+        context.contentResolver.query(
+            CalendarContract.Events.CONTENT_URI,
+            arrayOf(
+                CalendarContract.Events._ID,
+                CalendarContract.Events.TITLE,
+                CalendarContract.Events.DESCRIPTION,
+                CalendarContract.Events.DTSTART,
+                CalendarContract.Events.ALL_DAY,
+            ),
+            "${CalendarContract.Events.CALENDAR_ID} = ? AND ${CalendarContract.Events.DESCRIPTION} LIKE ? AND (${CalendarContract.Events.DELETED} = 0 OR ${CalendarContract.Events.DELETED} IS NULL)",
+            arrayOf(calendarId.toString(), "%$EVENT_TAG%"),
+            null,
+        )?.use { cursor ->
+            while (cursor.moveToNext()) {
+                val id = cursor.getLong(0)
+                val title = cursor.getString(1).orEmpty()
+                val desc = cursor.getString(2).orEmpty()
+                val dtStart = cursor.getLong(3)
+                if (!desc.contains(EVENT_TAG, ignoreCase = false)) continue
+
+                val taggedDate = DATE_TAG_REGEX.find(desc)?.groupValues?.get(1)?.let {
+                    runCatching { LocalDate.parse(it) }.getOrNull()
+                }
+                val dateKey = taggedDate ?: Instant.ofEpochMilli(dtStart).atZone(ZoneOffset.UTC).toLocalDate()
+
+                if (dateKey in existingByDate) {
+                    // Remove duplicate [ShiftPlan] event for the same date
+                    val eventUri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id)
+                    deletedCount += context.contentResolver.delete(eventUri, null, null)
+                } else {
+                    existingByDate[dateKey] = ExistingEvent(id, title, desc, dtStart)
+                }
+            }
+        }
+
+        val shiftMap = shifts.associateBy { it.id }
+        val unit = context.getString(R.string.day_hours_short_unit)
+        val workedLabel = context.getString(R.string.stats_worked_label)
+        val activeDates = mutableSetOf<LocalDate>()
+        var insertedCount = 0
+        var updatedCount = 0
+
+        entries.forEach { entry ->
+            val shift = entry.shiftTypeId?.let { shiftMap[it] }
+            val workedHours = entry.workedHours?.takeIf { it > 0.0 }
+            if (shift == null && workedHours == null) return@forEach
+
+            val date = LocalDate.ofEpochDay(entry.dateEpochDay)
+            activeDates += date
+
+            val dtStart = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            val dtEnd = date.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            val title = when {
+                shift != null && workedHours != null ->
+                    "${shift.shiftDisplayName(context)} · ${formatHoursCompact(workedHours)} $unit"
+                shift != null ->
+                    shift.shiftDisplayName(context)
+                else ->
+                    "$workedLabel · ${formatHoursCompact(workedHours!!)} $unit"
+            }
+            val desc = buildString {
+                append(EVENT_TAG)
+                append(" date=$date")
+                if (workedHours != null) {
+                    append(" hours=${formatHoursCompact(workedHours)}")
+                }
+                if (shift != null) {
+                    append(" status=${shift.nameKey ?: shift.shortCode}")
+                    append(" code=${shift.shortCode}")
+                }
+                if (entry.note.isNotBlank()) {
+                    append("\n")
+                    append(entry.note.trim())
+                }
+            }
+
+            val existing = existingByDate[date]
+            if (existing != null) {
+                if (existing.title != title || existing.description != desc || existing.dtStart != dtStart) {
+                    val values = ContentValues().apply {
+                        put(CalendarContract.Events.TITLE, title)
+                        put(CalendarContract.Events.DESCRIPTION, desc)
+                        put(CalendarContract.Events.DTSTART, dtStart)
+                        put(CalendarContract.Events.DTEND, dtEnd)
+                        put(CalendarContract.Events.ALL_DAY, 1)
+                        put(CalendarContract.Events.EVENT_TIMEZONE, "UTC")
+                    }
+                    val eventUri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, existing.id)
+                    if (context.contentResolver.update(eventUri, values, null, null) > 0) {
+                        updatedCount++
+                    }
+                }
+            } else {
+                val values = ContentValues().apply {
+                    put(CalendarContract.Events.CALENDAR_ID, calendarId)
+                    put(CalendarContract.Events.TITLE, title)
+                    put(CalendarContract.Events.DESCRIPTION, desc)
+                    put(CalendarContract.Events.DTSTART, dtStart)
+                    put(CalendarContract.Events.DTEND, dtEnd)
+                    put(CalendarContract.Events.ALL_DAY, 1)
+                    put(CalendarContract.Events.EVENT_TIMEZONE, "UTC")
+                    put(CalendarContract.Events.AVAILABILITY, CalendarContract.Events.AVAILABILITY_BUSY)
+                }
+                if (context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values) != null) {
+                    insertedCount++
+                }
+            }
+        }
+
+        // Delete [ShiftPlan] events whose shifts were cleared or deleted
+        existingByDate.forEach { (date, existing) ->
+            if (date !in activeDates) {
+                val eventUri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, existing.id)
+                deletedCount += context.contentResolver.delete(eventUri, null, null)
+            }
+        }
+
+        CalendarAutoSyncSummary(
+            inserted = insertedCount,
+            updated = updatedCount,
+            deleted = deletedCount,
+        )
     }
 
     suspend fun importMonthFromCalendar(

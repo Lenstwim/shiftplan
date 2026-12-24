@@ -111,6 +111,12 @@ object HourlySyncScheduler {
             container.cloudBackupManager.backupNow(force = false)
         }
 
+        // 4. Device news inbox check (strictly only after explicit user consent)
+        val deviceState = container.deviceStore.getState()
+        if (deviceState.consentGranted && now - deviceState.lastInboxCheckMillis >= HOUR_MILLIS) {
+            container.deviceApiClient.syncInbox()
+        }
+
         if (changedWidget) {
             ShiftPlanWidgetProvider.requestUpdate(context)
         }

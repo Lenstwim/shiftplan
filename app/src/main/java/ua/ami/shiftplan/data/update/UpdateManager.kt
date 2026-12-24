@@ -497,7 +497,7 @@ class UpdateManager(
      * older versionCode (downgrade), or mismatched signing certificate.
      */
     @Suppress("DEPRECATION")
-    private fun verifyCandidateApk(apkFile: File): UpdateErrorKind? {
+    internal fun verifyCandidateApk(apkFile: File): UpdateErrorKind? {
         return runCatching {
             val pm = context.packageManager
             val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -522,7 +522,7 @@ class UpdateManager(
                 return UpdateErrorKind.SIGNATURE_MISMATCH
             }
             null
-        }.getOrDefault(null)
+        }.getOrElse { UpdateErrorKind.SIGNATURE_MISMATCH }
     }
 
     @Suppress("DEPRECATION")

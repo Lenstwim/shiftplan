@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.DeleteOutline
+import ua.ami.shiftplan.ui.components.CollapsibleSectionCard
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -59,7 +60,11 @@ import java.util.UUID
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AutoAlarmSettingsCard(container: AppContainer) {
+fun AutoAlarmSettingsCard(
+    container: AppContainer,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val extras by container.extrasStore.stateFlow.collectAsStateWithLifecycle(initialValue = null)
@@ -68,60 +73,42 @@ fun AutoAlarmSettingsCard(container: AppContainer) {
     val paidShifts = remember(shifts) { shifts.filter { it.isPaid } }
     val leadOptions = listOf(30, 45, 60, 90, 120)
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("settings_auto_alarm_card"),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Alarm,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = stringResource(R.string.auto_alarm_section_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
-                Switch(
-                    checked = state.autoAlarmEnabled,
-                    onCheckedChange = { enabled ->
-                        scope.launch {
-                            container.extrasStore.setAutoAlarmEnabled(enabled)
-                            val count = AutoAlarmScheduler.rescheduleAll(context, container)
-                            Toast.makeText(
-                                context,
-                                if (enabled) {
-                                    context.getString(R.string.auto_alarm_scheduled_count, count)
-                                } else {
-                                    context.getString(R.string.auto_alarm_disabled_toast)
-                                },
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                        }
-                    },
-                    modifier = Modifier.testTag("auto_alarm_master_switch"),
-                )
-            }
-
-            Text(
-                text = stringResource(R.string.auto_alarm_section_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+    CollapsibleSectionCard(
+        icon = Icons.Rounded.Alarm,
+        title = stringResource(R.string.auto_alarm_section_title),
+        expanded = expanded,
+        onToggle = onToggle,
+        headerTestTag = "settings_auto_alarm_header",
+        modifier = Modifier.testTag("settings_auto_alarm_card"),
+        trailingAction = {
+            Switch(
+                checked = state.autoAlarmEnabled,
+                onCheckedChange = { enabled ->
+                    scope.launch {
+                        container.extrasStore.setAutoAlarmEnabled(enabled)
+                        val count = AutoAlarmScheduler.rescheduleAll(context, container)
+                        Toast.makeText(
+                            context,
+                            if (enabled) {
+                                context.getString(R.string.auto_alarm_scheduled_count, count)
+                            } else {
+                                context.getString(R.string.auto_alarm_disabled_toast)
+                            },
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                },
+                modifier = Modifier.testTag("auto_alarm_master_switch"),
             )
+        },
+    ) {
+        Text(
+            text = stringResource(R.string.auto_alarm_section_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
-            if (state.autoAlarmEnabled) {
+        if (state.autoAlarmEnabled) {
                 paidShifts.forEach { shift ->
                     val rule = state.autoAlarmRules[shift.id] ?: AutoAlarmRule(
                         shiftTypeId = shift.id,
@@ -176,13 +163,16 @@ fun AutoAlarmSettingsCard(container: AppContainer) {
                         }
                     }
                 }
-            }
         }
     }
 }
 
 @Composable
-fun DeductionsAndNormsCard(container: AppContainer) {
+fun DeductionsAndNormsCard(
+    container: AppContainer,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val extras by container.extrasStore.stateFlow.collectAsStateWithLifecycle(initialValue = null)
@@ -198,32 +188,14 @@ fun DeductionsAndNormsCard(container: AppContainer) {
         vacationDaysText = state.vacationConfig.annualAllowanceDays.toString()
     }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("settings_deductions_norms_card"),
+    CollapsibleSectionCard(
+        icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+        title = stringResource(R.string.extras_settings_title),
+        expanded = expanded,
+        onToggle = onToggle,
+        headerTestTag = "settings_deductions_norms_header",
+        modifier = Modifier.testTag("settings_deductions_norms_card"),
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ReceiptLong,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = stringResource(R.string.extras_settings_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -337,7 +309,6 @@ fun DeductionsAndNormsCard(container: AppContainer) {
                     modifier = Modifier.padding(start = 6.dp),
                 )
             }
-        }
     }
 
     if (showAddDialog) {

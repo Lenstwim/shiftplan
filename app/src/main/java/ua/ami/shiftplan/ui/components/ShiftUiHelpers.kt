@@ -195,7 +195,7 @@ fun CurrencyBadgesRow(
                 ) {
                     Text(
                         text = formatMoney(converted, decimals = if (code == "USD" || code == "EUR") 2 else 0),
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )

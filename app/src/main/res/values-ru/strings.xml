@@ -510,4 +510,52 @@
     <string name="weather_rain">Дождь</string>
     <string name="weather_snow">Снег</string>
     <string name="weather_storm">Гроза</string>
+
+    <!-- Collapsible sections & About -->
+    <string name="cd_expand_section">Развернуть раздел</string>
+    <string name="cd_collapse_section">Свернуть раздел</string>
+    <string name="about_section_title">О приложении</string>
+    <string name="about_authors_caption">ShiftPlan создали Ami и Ryoni</string>
+
+    <!-- Payday countdown -->
+    <string name="payday_section_title">День зарплаты</string>
+    <string name="payday_day_label">Число месяца (1–31)</string>
+    <string name="payday_day_hint">Оставьте пустым, чтобы скрыть</string>
+    <string name="payday_shift_workday_label">Переносить с выходного/праздника на предыдущий рабочий день</string>
+    <string name="payday_today">Сегодня зарплата</string>
+    <string name="payday_in_days">Зарплата через %1$d дн.</string>
+    <string name="payday_cell_badge">ЗП</string>
+
+    <!-- Empty state polish -->
+    <string name="stats_empty_hint">Добавьте рабочие смены или часы во вкладке «Месяц», чтобы увидеть расчёт зарплаты.</string>
+
+    <!-- Google Calendar one-way auto-sync -->
+    <string name="auto_sync_toggle_title">Автосинхронизация (ShiftPlan → Календарь)</string>
+    <string name="auto_sync_toggle_desc">Односторонняя: смены, изменения и удаления обновляются в выбранном календаре. События вне [ShiftPlan] не затрагиваются.</string>
+    <string name="auto_sync_select_writable_first">Сначала выберите календарь для записи</string>
+    <string name="auto_sync_last_time">Последняя синхронизация: %1$s</string>
+    <string name="auto_sync_error_permission">Доступ к календарю отозван. Выдайте разрешение снова.</string>
+    <string name="auto_sync_error_calendar_deleted">Выбранный календарь удалён или недоступен. Выберите другой.</string>
+
+    <!-- Device registration, consent & inbox news -->
+    <string name="news_channel_name">Новости и уведомления ShiftPlan</string>
+    <string name="news_section_title">Новости и уведомления</string>
+    <string name="news_empty">Пока новых сообщений нет.</string>
+    <string name="news_open">Открыть сообщения</string>
+    <string name="news_open_unread">Сообщения (%1$d)</string>
+    <string name="news_refresh">Обновить сообщения</string>
+    <string name="news_refreshed">Сообщения обновлены</string>
+    <string name="device_consent_title">Получать новости и обновления?</string>
+    <string name="device_consent_body">По желанию приложение может получать объявления и уведомления о новых версиях ShiftPlan через наш сервер.</string>
+    <string name="device_consent_fields">Передаются только: случайный UUID, производитель и модель, версия Android и версия ShiftPlan. Данные календаря и зарплаты не отправляются.</string>
+    <string name="device_consent_optional">Это необязательно — вы можете в любой момент отключить и удалить данные в Настройках.</string>
+    <string name="device_consent_accept">Включить</string>
+    <string name="device_consent_decline">Не сейчас</string>
+    <string name="device_uuid_label">UUID устройства</string>
+    <string name="device_uuid_copy">Копировать UUID</string>
+    <string name="device_uuid_copied">UUID скопирован</string>
+    <string name="device_delete_my_data">Удалить мои данные</string>
+    <string name="device_delete_confirm_body">Это удалит запись устройства и историю доставки сообщений с сервера и отключит уведомления. Ваш календарь на телефоне не пострадает.</string>
+    <string name="device_registered_toast">Уведомления включены</string>
+    <string name="device_deleted_toast">Данные устройства удалены</string>
 </resources>

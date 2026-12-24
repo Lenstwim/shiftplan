@@ -308,7 +308,7 @@ fun OverviewScreen(
                 )
                 Text(
                     text = "${formatMoney(yearSummary.netCzk)} CZK",
-                    style = MaterialTheme.typography.displaySmall,
+                    style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
                     color = Color.White,
                 )
                 CurrencyBadgesRow(amountCzk = yearSummary.netCzk, settings = settings)

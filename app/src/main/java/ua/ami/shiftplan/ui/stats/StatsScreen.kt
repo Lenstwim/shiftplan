@@ -1,5 +1,9 @@
 package ua.ami.shiftplan.ui.stats
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -69,11 +73,14 @@ import ua.ami.shiftplan.data.prefs.ExtrasState
 import ua.ami.shiftplan.data.prefs.ExtrasStore
 import ua.ami.shiftplan.domain.ExtrasCalculator
 import ua.ami.shiftplan.ui.components.CurrencyBadgesRow
+import ua.ami.shiftplan.ui.components.MotionTokens
 import ua.ami.shiftplan.ui.components.contrastTextColor
 import ua.ami.shiftplan.ui.components.formatHours
 import ua.ami.shiftplan.ui.components.formatMoney
 import ua.ami.shiftplan.ui.components.formatTimeMinutes
 import ua.ami.shiftplan.ui.components.localizedName
+import ua.ami.shiftplan.ui.components.motionTween
+import ua.ami.shiftplan.ui.components.rememberAnimationsEnabled
 import ua.ami.shiftplan.ui.theme.BrandPrimary
 import ua.ami.shiftplan.ui.theme.HeaderSlate
 import ua.ami.shiftplan.widget.ShiftPlanWidgetProvider
@@ -260,8 +267,17 @@ fun StatsScreen(
                     )
                     Text(
                         text = stringResource(R.string.stats_empty),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFF4B5563),
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        text = stringResource(R.string.stats_empty_hint),
+                        style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFF6B7280),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 24.dp),
                     )
                 }
             } else {
@@ -331,22 +347,31 @@ fun StatsScreen(
                             }
                             Text(
                                 text = summary.workedDaysCount.toString(),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFeatureSettings = "tnum",
+                                ),
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.weight(0.75f),
                             )
                             Text(
                                 text = "${formatHours(summary.workedDaysHours)}${stringResource(R.string.day_hours_short_unit)}",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    fontFeatureSettings = "tnum",
+                                ),
                                 textAlign = TextAlign.End,
                                 modifier = Modifier.weight(0.9f),
                             )
                             Text(
                                 text = formatMoney(summary.workedDaysEarningsCzk),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum",
+                                ),
                                 textAlign = TextAlign.End,
                                 modifier = Modifier.weight(1.1f),
                             )
@@ -472,11 +497,21 @@ fun StatsScreen(
                             style = MaterialTheme.typography.labelLarge,
                             color = Color.White.copy(alpha = 0.88f),
                         )
-                        Text(
-                            text = "${formatMoney(finalNetCzk)} CZK",
-                            style = MaterialTheme.typography.displaySmall,
-                            color = Color.White,
-                        )
+                        val animEnabled = rememberAnimationsEnabled()
+                        AnimatedContent(
+                            targetState = "${formatMoney(finalNetCzk)} CZK",
+                            transitionSpec = {
+                                fadeIn(motionTween(animEnabled, MotionTokens.FAST_MS)) togetherWith
+                                    fadeOut(motionTween(animEnabled, MotionTokens.FAST_MS))
+                            },
+                            label = "hero_net_amount",
+                        ) { amountLabel ->
+                            Text(
+                                text = amountLabel,
+                                style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
+                                color = Color.White,
+                            )
+                        }
                         CurrencyBadgesRow(amountCzk = finalNetCzk, settings = state.settings)
                     }
                 }
@@ -673,7 +708,8 @@ private fun SummaryLine(
         )
         Text(
             text = value,
-            style = if (bold) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+            style = (if (bold) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge)
+                .copy(fontFeatureSettings = "tnum"),
             fontWeight = if (bold) FontWeight.Bold else FontWeight.SemiBold,
             color = valueColor,
         )

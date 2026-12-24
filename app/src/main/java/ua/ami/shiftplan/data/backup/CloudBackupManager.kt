@@ -109,12 +109,15 @@ class CloudBackupManager(
                 backupManager.exportToOutputStream(bos)
                 bos.toByteArray()
             }
-            val storedPassphrase = if (cfg.encryptEnabled && cfg.encryptedPassphraseBlob.isNotBlank()) {
-                unwrapPassphraseFromKeystore(cfg.encryptedPassphraseBlob)
-            } else null
-
-            val useEncryption = cfg.encryptEnabled && !storedPassphrase.isNullOrEmpty()
+            val useEncryption = cfg.encryptEnabled
             val payloadBytes = if (useEncryption) {
+                if (cfg.encryptedPassphraseBlob.isBlank()) {
+                    error("ENCRYPTED_BACKUP_KEY_UNAVAILABLE")
+                }
+                val storedPassphrase = unwrapPassphraseFromKeystore(cfg.encryptedPassphraseBlob)
+                if (storedPassphrase.isNullOrEmpty()) {
+                    error("ENCRYPTED_BACKUP_KEY_UNAVAILABLE")
+                }
                 encryptBytes(rawZip, storedPassphrase)
             } else {
                 rawZip
@@ -195,8 +198,9 @@ class CloudBackupManager(
     suspend fun restoreBackup(entry: CloudBackupEntry, manualPassphrase: String? = null): Result<BackupRestoreSummary> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val rawBytes = context.contentResolver.openInputStream(entry.uri)?.use { it.readBytes() }
-                    ?: error("Cannot read selected backup")
+                val rawBytes = context.contentResolver.openInputStream(entry.uri)?.use { stream ->
+                    readBoundedBytes(stream, MAX_BACKUP_READ_BYTES)
+                } ?: error("Cannot read selected backup")
                 val zipBytes = if (isEncryptedPayload(rawBytes)) {
                     val pass = manualPassphrase?.takeIf { it.isNotEmpty() } ?: run {
                         val blob = extrasStore.getState().cloudBackup.encryptedPassphraseBlob
@@ -340,10 +344,37 @@ class CloudBackupManager(
             return cipher.doFinal(ct)
         }
 
+        private const val MAX_BACKUP_READ_BYTES = 128 * 1024 * 1024
+
+        private fun readBoundedBytes(stream: java.io.InputStream, maxBytes: Int): ByteArray {
+            val out = ByteArrayOutputStream()
+            val buf = ByteArray(16 * 1024)
+            var total = 0
+            while (true) {
+                val n = stream.read(buf)
+                if (n == -1) break
+                total += n
+                if (total > maxBytes) error("Backup exceeds safety limit")
+                out.write(buf, 0, n)
+            }
+            return out.toByteArray()
+        }
+
         private fun deriveKey(passphrase: String, salt: ByteArray): SecretKeySpec {
-            val spec = PBEKeySpec(passphrase.toCharArray(), salt, PBKDF2_ITERATIONS, 256)
-            val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-            return SecretKeySpec(factory.generateSecret(spec).encoded, "AES")
+            val chars = passphrase.toCharArray()
+            val spec = PBEKeySpec(chars, salt, PBKDF2_ITERATIONS, 256)
+            return try {
+                val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                val encoded = factory.generateSecret(spec).encoded
+                try {
+                    SecretKeySpec(encoded, "AES")
+                } finally {
+                    encoded.fill(0)
+                }
+            } finally {
+                spec.clearPassword()
+                chars.fill('\u0000')
+            }
         }
     }
 }

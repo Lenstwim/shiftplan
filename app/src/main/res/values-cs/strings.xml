@@ -510,4 +510,52 @@
     <string name="weather_rain">Déšť</string>
     <string name="weather_snow">Sníh</string>
     <string name="weather_storm">Bouřka</string>
+
+    <!-- Collapsible sections & About -->
+    <string name="cd_expand_section">Rozbalit sekci</string>
+    <string name="cd_collapse_section">Sbalit sekci</string>
+    <string name="about_section_title">O aplikaci</string>
+    <string name="about_authors_caption">ShiftPlan vytvořili Ami a Ryoni</string>
+
+    <!-- Payday countdown -->
+    <string name="payday_section_title">Den výplaty</string>
+    <string name="payday_day_label">Den v měsíci (1–31)</string>
+    <string name="payday_day_hint">Nechte prázdné pro skrytí</string>
+    <string name="payday_shift_workday_label">Přesunout z víkendu/svátku na předchozí pracovní den</string>
+    <string name="payday_today">Dnes je výplata</string>
+    <string name="payday_in_days">Výplata za %1$d d.</string>
+    <string name="payday_cell_badge">VÝP</string>
+
+    <!-- Empty state polish -->
+    <string name="stats_empty_hint">Přidejte směny nebo hodiny na kartě Měsíc, abyste viděli výpočet mzdy.</string>
+
+    <!-- Google Calendar one-way auto-sync -->
+    <string name="auto_sync_toggle_title">Automatická synchronizace (ShiftPlan → Kalendář)</string>
+    <string name="auto_sync_toggle_desc">Jednosměrná: změny, úpravy a smazání se aktualizují ve vybraném kalendáři. Ostatní události zůstanou nedotčeny.</string>
+    <string name="auto_sync_select_writable_first">Nejprve vyberte kalendář pro zápis</string>
+    <string name="auto_sync_last_time">Poslední synchronizace: %1$s</string>
+    <string name="auto_sync_error_permission">Oprávnění ke kalendáři bylo odebráno. Povolte přístup znovu.</string>
+    <string name="auto_sync_error_calendar_deleted">Vybraný kalendář byl smazán nebo není dostupný. Vyberte jiný.</string>
+
+    <!-- Device registration, consent & inbox news -->
+    <string name="news_channel_name">Novinky a upozornění ShiftPlan</string>
+    <string name="news_section_title">Novinky a upozornění</string>
+    <string name="news_empty">Zatím nejsou žádné nové zprávy.</string>
+    <string name="news_open">Otevřít zprávy</string>
+    <string name="news_open_unread">Zprávy (%1$d)</string>
+    <string name="news_refresh">Obnovit zprávy</string>
+    <string name="news_refreshed">Zprávy aktualizovány</string>
+    <string name="device_consent_title">Přijímat novinky a aktualizace?</string>
+    <string name="device_consent_body">Volitelně můžete povolit příjem oznámení a zpráv o nových verzích ShiftPlan z našeho serveru.</string>
+    <string name="device_consent_fields">Odesílá se pouze: náhodné UUID, výrobce a model, verze Androidu a verze ShiftPlan. Kalendář ani mzda se neodesílají.</string>
+    <string name="device_consent_optional">Volitelné — v Nastavení lze kdykoli vypnout a smazat data.</string>
+    <string name="device_consent_accept">Zapnout</string>
+    <string name="device_consent_decline">Teď ne</string>
+    <string name="device_uuid_label">UUID zařízení</string>
+    <string name="device_uuid_copy">Kopírovat UUID</string>
+    <string name="device_uuid_copied">UUID zkopírováno</string>
+    <string name="device_delete_my_data">Smazat moje data</string>
+    <string name="device_delete_confirm_body">Tímto se ze serveru odstraní záznam zařízení i historie doručení a vypnou se upozornění. Váš lokální kalendář zůstane zachován.</string>
+    <string name="device_registered_toast">Upozornění zapnuta</string>
+    <string name="device_deleted_toast">Data zařízení smazána</string>
 </resources>

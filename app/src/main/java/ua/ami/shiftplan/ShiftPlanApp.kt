@@ -10,6 +10,8 @@ import ua.ami.shiftplan.data.ShiftRepository
 import ua.ami.shiftplan.data.backup.BackupManager
 import ua.ami.shiftplan.data.backup.CloudBackupManager
 import ua.ami.shiftplan.data.db.AppDatabase
+import ua.ami.shiftplan.data.device.DeviceApiClient
+import ua.ami.shiftplan.data.device.DeviceStore
 import ua.ami.shiftplan.data.prefs.ExtrasStore
 import ua.ami.shiftplan.data.prefs.SettingsStore
 import ua.ami.shiftplan.data.update.UpdateManager
@@ -29,8 +31,10 @@ class AppContainer(context: Application) {
     val extrasStore: ExtrasStore = ExtrasStore(context)
     val currencyRepository: CurrencyRepository = CurrencyRepository(settingsStore)
     val weatherRepository: WeatherRepository = WeatherRepository(extrasStore)
-    val backupManager: BackupManager = BackupManager(context, repository, settingsStore)
+    val backupManager: BackupManager = BackupManager(context, repository, settingsStore, extrasStore)
     val cloudBackupManager: CloudBackupManager = CloudBackupManager(context, backupManager, extrasStore)
+    val deviceStore: DeviceStore = DeviceStore(context)
+    val deviceApiClient: DeviceApiClient = DeviceApiClient(context, deviceStore)
     val updateStore: UpdateStore = UpdateStore(context)
     val updateManager: UpdateManager = UpdateManager(context, updateStore, settingsStore, backupManager)
     val pendingShortcutAction = MutableStateFlow<String?>(null)

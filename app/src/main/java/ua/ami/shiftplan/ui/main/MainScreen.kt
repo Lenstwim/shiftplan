@@ -1,6 +1,10 @@
 package ua.ami.shiftplan.ui.main
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -63,12 +67,19 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ua.ami.shiftplan.AppContainer
 import ua.ami.shiftplan.MainActivity
 import ua.ami.shiftplan.R
+import ua.ami.shiftplan.data.device.DeviceState
 import ua.ami.shiftplan.data.prefs.ExtrasState
 import ua.ami.shiftplan.data.update.UpdateUiState
 import ua.ami.shiftplan.platform.AutoAlarmScheduler
+import ua.ami.shiftplan.platform.CalendarAutoSyncWorker
 import ua.ami.shiftplan.platform.CsvExporter
 import ua.ami.shiftplan.platform.PdfExporter
+import ua.ami.shiftplan.ui.components.MotionTokens
+import ua.ami.shiftplan.ui.components.motionTween
+import ua.ami.shiftplan.ui.components.rememberAnimationsEnabled
 import ua.ami.shiftplan.ui.day.DayDetailsSheet
+import ua.ami.shiftplan.ui.device.DeviceConsentDialog
+import ua.ami.shiftplan.ui.device.NewsInboxDialog
 import ua.ami.shiftplan.widget.ShiftPlanWidgetProvider
 import ua.ami.shiftplan.ui.month.MonthTab
 import ua.ami.shiftplan.ui.month.MonthViewModel
@@ -97,8 +108,19 @@ private enum class MainTab {
 fun MainScreen(container: AppContainer) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val animationsEnabled = rememberAnimationsEnabled()
+    val extrasState by container.extrasStore.stateFlow.collectAsStateWithLifecycle(initialValue = ExtrasState())
+    val deviceState by container.deviceStore.stateFlow.collectAsStateWithLifecycle(initialValue = DeviceState())
     val monthViewModel: MonthViewModel = viewModel(
-        factory = MonthViewModel.factory(container.repository, container.settingsStore)
+        factory = MonthViewModel.factory(
+            repository = container.repository,
+            settingsStore = container.settingsStore,
+            onShiftsMutated = {
+                if (extrasState.calendarAutoSync.enabled) {
+                    CalendarAutoSyncWorker.enqueueDebounced(context)
+                }
+            },
+        )
     )
     val statsViewModel: StatsViewModel = viewModel(
         factory = StatsViewModel.factory(container.repository, container.settingsStore)
@@ -109,7 +131,6 @@ fun MainScreen(container: AppContainer) {
     val updateUiState by container.updateManager.uiState.collectAsStateWithLifecycle()
     val contentNotice by container.updateManager.contentNotice.collectAsStateWithLifecycle()
     val announcementBanner by container.updateManager.announcementBanner.collectAsStateWithLifecycle()
-    val extrasState by container.extrasStore.stateFlow.collectAsStateWithLifecycle(initialValue = ExtrasState())
     val pendingShortcut by container.pendingShortcutAction.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -119,11 +140,18 @@ fun MainScreen(container: AppContainer) {
     var showSettings by remember { mutableStateOf(false) }
     var showCalendarSync by remember { mutableStateOf(false) }
     var showMenuDialog by remember { mutableStateOf(false) }
+    var showNewsInbox by remember { mutableStateOf(false) }
+    var consentCheckReady by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         container.updateManager.cleanupOldUpdates()
         container.updateManager.checkForUpdates(isManual = false)
         ua.ami.shiftplan.platform.HourlySyncScheduler.runIfDue(context, container)
+        val ds = container.deviceStore.getState()
+        if (ds.consentGranted) {
+            container.deviceApiClient.syncInbox()
+        }
+        consentCheckReady = true
     }
 
     LaunchedEffect(statsState.allEntries, extrasState.autoAlarmEnabled, extrasState.autoAlarmRules) {
@@ -252,6 +280,9 @@ fun MainScreen(container: AppContainer) {
                 showSettings = false
                 showCalendarSync = true
             },
+            onOpenNewsInbox = {
+                showNewsInbox = true
+            },
         )
     } else {
         Scaffold(
@@ -271,7 +302,7 @@ fun MainScreen(container: AppContainer) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Image(
-                            painter = painterResource(id = R.drawable.ic_shiftplan_fg_1797872089987),
+                            painter = painterResource(id = R.drawable.ic_shiftplan_mark),
                             contentDescription = stringResource(R.string.app_name),
                             modifier = Modifier
                                 .size(30.dp)
@@ -420,29 +451,39 @@ fun MainScreen(container: AppContainer) {
                     }
                 }
 
-                when (currentTab) {
-                    MainTab.MONTH -> MonthTab(
-                        viewModel = monthViewModel,
-                        displayedMonth = displayedMonth,
-                        onDisplayedMonthChange = { displayedMonth = it },
-                        onDayClick = { selectedDayForDetails = it },
-                        onOpenCalendarSync = { showCalendarSync = true },
-                    )
-                    MainTab.STATS -> StatsScreen(
-                        viewModel = statsViewModel,
-                        extrasStore = container.extrasStore,
-                        onExportCsv = { start, end -> exportPeriodCsv(start, end) },
-                    )
-                    MainTab.OVERVIEW -> OverviewScreen(
-                        shifts = monthState.shifts,
-                        entries = statsState.allEntries,
-                        monthlyBonuses = statsState.monthlyBonuses,
-                        settings = monthState.settings,
-                        onMonthClick = { ym ->
-                            displayedMonth = ym
-                            currentTab = MainTab.MONTH
-                        },
-                    )
+                AnimatedContent(
+                    targetState = currentTab,
+                    transitionSpec = {
+                        fadeIn(motionTween(animationsEnabled, MotionTokens.FAST_MS)) togetherWith
+                            fadeOut(motionTween(animationsEnabled, MotionTokens.FAST_MS))
+                    },
+                    label = "main_tab_transition",
+                ) { tab ->
+                    when (tab) {
+                        MainTab.MONTH -> MonthTab(
+                            viewModel = monthViewModel,
+                            displayedMonth = displayedMonth,
+                            onDisplayedMonthChange = { displayedMonth = it },
+                            onDayClick = { selectedDayForDetails = it },
+                            onOpenCalendarSync = { showCalendarSync = true },
+                            paydayConfig = extrasState.payday,
+                        )
+                        MainTab.STATS -> StatsScreen(
+                            viewModel = statsViewModel,
+                            extrasStore = container.extrasStore,
+                            onExportCsv = { start, end -> exportPeriodCsv(start, end) },
+                        )
+                        MainTab.OVERVIEW -> OverviewScreen(
+                            shifts = monthState.shifts,
+                            entries = statsState.allEntries,
+                            monthlyBonuses = statsState.monthlyBonuses,
+                            settings = monthState.settings,
+                            onMonthClick = { ym ->
+                                displayedMonth = ym
+                                currentTab = MainTab.MONTH
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -493,6 +534,9 @@ fun MainScreen(container: AppContainer) {
                     container.repository.upsertEntry(updated)
                     AutoAlarmScheduler.rescheduleAll(context, container)
                     ShiftPlanWidgetProvider.requestUpdate(context)
+                    if (extrasState.calendarAutoSync.enabled) {
+                        CalendarAutoSyncWorker.enqueueDebounced(context)
+                    }
                     if (extrasState.cloudBackup.enabled) {
                         container.cloudBackupManager.backupNow(force = false)
                     }
@@ -506,9 +550,44 @@ fun MainScreen(container: AppContainer) {
         CalendarSyncSheet(
             yearMonth = displayedMonth,
             repository = container.repository,
+            extrasStore = container.extrasStore,
             onDismiss = {
                 showCalendarSync = false
                 ShiftPlanWidgetProvider.requestUpdate(context)
+            },
+        )
+    }
+
+    if (consentCheckReady && !deviceState.consentDecided) {
+        DeviceConsentDialog(
+            onAccept = {
+                scope.launch {
+                    container.deviceApiClient.registerIfConsented()
+                        .onSuccess {
+                            container.deviceApiClient.syncInbox()
+                        }
+                        .onFailure {
+                            container.deviceStore.update { it.copy(consentDecided = true, consentGranted = false) }
+                        }
+                }
+            },
+            onDecline = {
+                scope.launch {
+                    container.deviceStore.update { it.copy(consentDecided = true, consentGranted = false) }
+                }
+            },
+        )
+    }
+
+    if (showNewsInbox) {
+        NewsInboxDialog(
+            messages = deviceState.messages,
+            onDismiss = { showNewsInbox = false },
+            onMarkRead = { msgId ->
+                scope.launch { container.deviceApiClient.markRead(msgId) }
+            },
+            onCheckUpdate = {
+                container.updateManager.checkForUpdates(isManual = true)
             },
         )
     }

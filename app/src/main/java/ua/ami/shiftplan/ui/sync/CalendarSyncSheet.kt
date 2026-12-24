@@ -29,14 +29,18 @@ import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.platform.testTag
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -60,10 +64,15 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.launch
 import ua.ami.shiftplan.R
 import ua.ami.shiftplan.data.ShiftRepository
+import android.text.format.DateFormat
+import ua.ami.shiftplan.data.prefs.ExtrasState
+import ua.ami.shiftplan.data.prefs.ExtrasStore
+import ua.ami.shiftplan.platform.CalendarAutoSyncWorker
 import ua.ami.shiftplan.platform.CalendarSyncManager
 import ua.ami.shiftplan.platform.DeviceCalendarInfo
 import java.time.YearMonth
 import java.time.format.TextStyle
+import java.util.Date
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -72,6 +81,7 @@ fun CalendarSyncSheet(
     yearMonth: YearMonth,
     repository: ShiftRepository,
     onDismiss: () -> Unit,
+    extrasStore: ExtrasStore? = null,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -82,9 +92,13 @@ fun CalendarSyncSheet(
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
+    val extrasState by (extrasStore?.stateFlow)?.collectAsStateWithLifecycle(initialValue = ExtrasState())
+        ?: remember { mutableStateOf(ExtrasState()) }
+    val autoSyncCfg = extrasState.calendarAutoSync
+
     var permissionGranted by remember { mutableStateOf(hasCalendarPermissions()) }
     var calendars by remember { mutableStateOf<List<DeviceCalendarInfo>>(emptyList()) }
-    var selectedCalendarId by remember { mutableStateOf<Long?>(null) }
+    var selectedCalendarId by remember { mutableStateOf<Long?>(autoSyncCfg.calendarId) }
     var isWorking by remember { mutableStateOf(false) }
     var loadError by remember { mutableStateOf<String?>(null) }
 
@@ -113,7 +127,8 @@ fun CalendarSyncSheet(
                 .onSuccess { list ->
                     calendars = list
                     if (selectedCalendarId == null || list.none { it.id == selectedCalendarId }) {
-                        selectedCalendarId = list.firstOrNull()?.id
+                        selectedCalendarId = autoSyncCfg.calendarId?.takeIf { id -> list.any { it.id == id } }
+                            ?: list.firstOrNull()?.id
                     }
                 }
                 .onFailure { err ->
@@ -354,6 +369,84 @@ fun CalendarSyncSheet(
                         Icon(Icons.Rounded.Download, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.sync_import_month))
+                    }
+
+                    if (extrasStore != null) {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    text = stringResource(R.string.auto_sync_toggle_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = stringResource(R.string.auto_sync_toggle_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(
+                                checked = autoSyncCfg.enabled,
+                                onCheckedChange = { enabled ->
+                                    val cal = selectedCalendar
+                                    if (enabled && (cal == null || !cal.canWrite)) {
+                                        Toast.makeText(
+                                            context,
+                                            R.string.auto_sync_select_writable_first,
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                        return@Switch
+                                    }
+                                    scope.launch {
+                                        extrasStore.updateCalendarAutoSync { cur ->
+                                            cur.copy(
+                                                enabled = enabled,
+                                                calendarId = if (enabled) cal?.id else cur.calendarId,
+                                                calendarName = if (enabled) cal?.displayName.orEmpty() else cur.calendarName,
+                                                lastError = "",
+                                            )
+                                        }
+                                        if (enabled) {
+                                            CalendarAutoSyncWorker.enqueueDebounced(context, immediate = true)
+                                        } else {
+                                            CalendarAutoSyncWorker.cancel(context)
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.testTag("calendar_auto_sync_switch"),
+                            )
+                        }
+
+                        if (autoSyncCfg.lastSyncMillis > 0L) {
+                            val formatted = remember(autoSyncCfg.lastSyncMillis) {
+                                DateFormat.format("dd.MM.yyyy HH:mm", Date(autoSyncCfg.lastSyncMillis)).toString()
+                            }
+                            Text(
+                                text = stringResource(R.string.auto_sync_last_time, formatted),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+
+                        if (autoSyncCfg.lastError.isNotBlank()) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.errorContainer,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = autoSyncCfg.lastError,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.padding(10.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }

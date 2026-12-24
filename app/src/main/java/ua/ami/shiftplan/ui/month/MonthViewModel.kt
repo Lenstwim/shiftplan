@@ -44,6 +44,7 @@ data class MonthUiState(
 class MonthViewModel(
     private val repository: ShiftRepository,
     private val settingsStore: SettingsStore,
+    private val onShiftsMutated: (() -> Unit)? = null,
 ) : ViewModel() {
 
     val dataState: StateFlow<MonthUiState> = combine(
@@ -111,6 +112,7 @@ class MonthViewModel(
                 is FillSelection.Hours -> repository.setDayDraft(date, shiftTypeId = null, workedHours = sel.hours)
                 is FillSelection.Status -> repository.setDayDraft(date, shiftTypeId = sel.shiftTypeId, workedHours = null)
             }
+            onShiftsMutated?.invoke()
         }
     }
 
@@ -241,6 +243,7 @@ class MonthViewModel(
             repository.applyBatchDrafts(changes)
             clearEditState()
             _bottomMode.value = MonthBottomMode.NONE
+            onShiftsMutated?.invoke()
             onDone(true)
         }
     }
@@ -275,10 +278,11 @@ class MonthViewModel(
         fun factory(
             repository: ShiftRepository,
             settingsStore: SettingsStore,
+            onShiftsMutated: (() -> Unit)? = null,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return MonthViewModel(repository, settingsStore) as T
+                return MonthViewModel(repository, settingsStore, onShiftsMutated) as T
             }
         }
     }

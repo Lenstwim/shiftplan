@@ -62,9 +62,12 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,6 +77,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
@@ -87,7 +91,10 @@ import ua.ami.shiftplan.data.prefs.RateMode
 import ua.ami.shiftplan.data.update.UpdateTrust
 import ua.ami.shiftplan.platform.CsvExporter
 import ua.ami.shiftplan.platform.PdfExporter
+import ua.ami.shiftplan.ui.components.ACycleEasterEggOverlay
+import ua.ami.shiftplan.ui.components.CollapsibleSectionCard
 import ua.ami.shiftplan.ui.components.shiftDisplayName
+import ua.ami.shiftplan.ui.device.DeviceNewsSettingsCard
 import ua.ami.shiftplan.widget.ShiftPlanWidgetProvider
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -101,25 +108,45 @@ fun SettingsScreen(
     displayedMonth: YearMonth,
     onBack: () -> Unit,
     onOpenCalendarSync: () -> Unit,
+    onOpenNewsInbox: () -> Unit = {},
 ) {
     BackHandler { onBack() }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings by container.settingsStore.settingsFlow.collectAsStateWithLifecycle(initialValue = null)
+    val extrasState by container.extrasStore.stateFlow.collectAsStateWithLifecycle(initialValue = null)
     val currentSettings = settings ?: return
 
-    var baseRateText by remember { mutableStateOf("") }
-    var weekendValueText by remember { mutableStateOf("") }
-    var holidayValueText by remember { mutableStateOf("") }
-    var taxPercentText by remember { mutableStateOf("") }
-    var taxFixedText by remember { mutableStateOf("") }
-    var taxCreditText by remember { mutableStateOf("") }
+    // All Settings categories collapsed by default; survive rotation via rememberSaveable
+    var expLang by rememberSaveable { mutableStateOf(false) }
+    var expSalary by rememberSaveable { mutableStateOf(false) }
+    var expCurrency by rememberSaveable { mutableStateOf(false) }
+    var expHolidays by rememberSaveable { mutableStateOf(false) }
+    var expTools by rememberSaveable { mutableStateOf(false) }
+    var expAlarm by rememberSaveable { mutableStateOf(false) }
+    var expDeductions by rememberSaveable { mutableStateOf(false) }
+    var expHourlyRates by rememberSaveable { mutableStateOf(false) }
+    var expCloudBackup by rememberSaveable { mutableStateOf(false) }
+    var expWeather by rememberSaveable { mutableStateOf(false) }
+    var expNews by rememberSaveable { mutableStateOf(false) }
+    var expUpdates by rememberSaveable { mutableStateOf(false) }
 
-    var rateUahText by remember { mutableStateOf("") }
-    var rateUsdText by remember { mutableStateOf("") }
-    var rateEurText by remember { mutableStateOf("") }
-    var ratePlnText by remember { mutableStateOf("") }
+    // Unsaved inputs live above CollapsibleSectionCard so collapsing never drops them
+    var baseRateText by rememberSaveable { mutableStateOf("") }
+    var weekendValueText by rememberSaveable { mutableStateOf("") }
+    var holidayValueText by rememberSaveable { mutableStateOf("") }
+    var taxPercentText by rememberSaveable { mutableStateOf("") }
+    var taxFixedText by rememberSaveable { mutableStateOf("") }
+    var taxCreditText by rememberSaveable { mutableStateOf("") }
+    var paydayDayText by rememberSaveable { mutableStateOf("") }
+    var paydayShiftWorkday by rememberSaveable { mutableStateOf(true) }
+    var initializedPayday by rememberSaveable { mutableStateOf(false) }
+
+    var rateUahText by rememberSaveable { mutableStateOf("") }
+    var rateUsdText by rememberSaveable { mutableStateOf("") }
+    var rateEurText by rememberSaveable { mutableStateOf("") }
+    var ratePlnText by rememberSaveable { mutableStateOf("") }
     var isRefreshingRates by remember { mutableStateOf(false) }
 
     var isParsingShifter by remember { mutableStateOf(false) }
@@ -127,6 +154,12 @@ fun SettingsScreen(
     var shifterPlan by remember { mutableStateOf<ShifterImportPlan?>(null) }
     var shifterError by remember { mutableStateOf<String?>(null) }
 
+    // 7 consecutive taps (<=600ms apart) on author caption -> Easter egg
+    var showEasterEgg by remember { mutableStateOf(false) }
+    var authorTapCount by remember { mutableIntStateOf(0) }
+    var lastAuthorTapMs by remember { mutableLongStateOf(0L) }
+
+    var initializedSettingsFields by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(
         currentSettings.baseHourlyRateCzk,
         currentSettings.weekendRateValue,
@@ -134,21 +167,35 @@ fun SettingsScreen(
         currentSettings.taxPercent,
         currentSettings.taxFixedMonthlyCzk,
         currentSettings.taxCreditMonthlyCzk,
+    ) {
+        if (!initializedSettingsFields) {
+            baseRateText = fmtDouble(currentSettings.baseHourlyRateCzk)
+            weekendValueText = fmtDouble(currentSettings.weekendRateValue)
+            holidayValueText = fmtDouble(currentSettings.holidayRateValue)
+            taxPercentText = fmtDouble(currentSettings.taxPercent)
+            taxFixedText = fmtDouble(currentSettings.taxFixedMonthlyCzk)
+            taxCreditText = fmtDouble(currentSettings.taxCreditMonthlyCzk)
+            initializedSettingsFields = true
+        }
+    }
+    LaunchedEffect(
         currentSettings.rateUah,
         currentSettings.rateUsd,
         currentSettings.rateEur,
         currentSettings.ratePln,
     ) {
-        baseRateText = fmtDouble(currentSettings.baseHourlyRateCzk)
-        weekendValueText = fmtDouble(currentSettings.weekendRateValue)
-        holidayValueText = fmtDouble(currentSettings.holidayRateValue)
-        taxPercentText = fmtDouble(currentSettings.taxPercent)
-        taxFixedText = fmtDouble(currentSettings.taxFixedMonthlyCzk)
-        taxCreditText = fmtDouble(currentSettings.taxCreditMonthlyCzk)
         rateUahText = fmtRate(currentSettings.rateUah)
         rateUsdText = fmtRate(currentSettings.rateUsd)
         rateEurText = fmtRate(currentSettings.rateEur)
         ratePlnText = fmtRate(currentSettings.ratePln)
+    }
+    LaunchedEffect(extrasState?.payday) {
+        val pd = extrasState?.payday ?: return@LaunchedEffect
+        if (!initializedPayday) {
+            paydayDayText = pd.dayOfMonth?.toString().orEmpty()
+            paydayShiftWorkday = pd.shiftToPrevWorkday
+            initializedPayday = true
+        }
     }
 
     val exportBackupLauncher = rememberLauncherForActivityResult(
@@ -246,9 +293,12 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             // 1. Language section
-            SettingsCard(
+            CollapsibleSectionCard(
                 icon = Icons.Rounded.Language,
                 title = stringResource(R.string.settings_language),
+                expanded = expLang,
+                onToggle = { expLang = !expLang },
+                headerTestTag = "settings_section_language",
             ) {
                 val langs = listOf(
                     "auto" to R.string.lang_auto,
@@ -282,9 +332,12 @@ fun SettingsScreen(
             }
 
             // 2. Salary & taxes
-            SettingsCard(
+            CollapsibleSectionCard(
                 icon = Icons.Rounded.Payments,
                 title = stringResource(R.string.settings_salary_section),
+                expanded = expSalary,
+                onToggle = { expSalary = !expSalary },
+                headerTestTag = "settings_section_salary",
             ) {
                 OutlinedTextField(
                     value = baseRateText,
@@ -426,6 +479,29 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
+                HorizontalDivider()
+
+                Text(stringResource(R.string.payday_section_title), style = MaterialTheme.typography.titleSmall)
+                OutlinedTextField(
+                    value = paydayDayText,
+                    onValueChange = { raw ->
+                        val digits = raw.filter { it.isDigit() }.take(2)
+                        paydayDayText = digits
+                    },
+                    label = { Text(stringResource(R.string.payday_day_label)) },
+                    placeholder = { Text(stringResource(R.string.payday_day_hint)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("payday_day_input"),
+                )
+                SwitchRow(
+                    label = stringResource(R.string.payday_shift_workday_label),
+                    checked = paydayShiftWorkday,
+                    onCheckedChange = { paydayShiftWorkday = it },
+                )
+
                 Button(
                     onClick = {
                         scope.launch {
@@ -439,19 +515,29 @@ fun SettingsScreen(
                                     taxFixedMonthlyCzk = parseDouble(taxFixedText, cur.taxFixedMonthlyCzk),
                                 )
                             }
+                            val parsedDay = paydayDayText.toIntOrNull()?.takeIf { it in 1..31 }
+                            container.extrasStore.updatePayday(parsedDay, paydayShiftWorkday)
+                            if (parsedDay == null && paydayDayText.isNotBlank()) {
+                                paydayDayText = ""
+                            }
                             Toast.makeText(context, R.string.action_save, Toast.LENGTH_SHORT).show()
                         }
                     },
-                    modifier = Modifier.align(Alignment.End),
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .testTag("settings_save_salary_button"),
                 ) {
                     Text(stringResource(R.string.action_save))
                 }
             }
 
             // 3. Currencies & rates
-            SettingsCard(
+            CollapsibleSectionCard(
                 icon = Icons.Rounded.CurrencyExchange,
                 title = stringResource(R.string.settings_currency_section),
+                expanded = expCurrency,
+                onToggle = { expCurrency = !expCurrency },
+                headerTestTag = "settings_section_currency",
             ) {
                 Text(stringResource(R.string.settings_show_currencies), style = MaterialTheme.typography.titleSmall)
                 FlowRow(
@@ -596,9 +682,12 @@ fun SettingsScreen(
             }
 
             // 4. Holidays toggles
-            SettingsCard(
+            CollapsibleSectionCard(
                 icon = Icons.Rounded.Star,
                 title = stringResource(R.string.settings_holidays_section),
+                expanded = expHolidays,
+                onToggle = { expHolidays = !expHolidays },
+                headerTestTag = "settings_section_holidays",
             ) {
                 SwitchRow(
                     label = stringResource(R.string.settings_holiday_cz),
@@ -624,9 +713,12 @@ fun SettingsScreen(
             }
 
             // 5. Export, Sync, Backup tools
-            SettingsCard(
+            CollapsibleSectionCard(
                 icon = Icons.Rounded.Archive,
                 title = stringResource(R.string.settings_tools_section),
+                expanded = expTools,
+                onToggle = { expTools = !expTools },
+                headerTestTag = "settings_section_tools",
             ) {
                 ToolRow(
                     icon = Icons.Rounded.PictureAsPdf,
@@ -738,24 +830,55 @@ fun SettingsScreen(
             }
 
             // 5b. Smart auto-alarms by shift type
-            AutoAlarmSettingsCard(container = container)
+            AutoAlarmSettingsCard(
+                container = container,
+                expanded = expAlarm,
+                onToggle = { expAlarm = !expAlarm },
+            )
 
             // 5c. Extra deductions, monthly hours norm & vacation allowance
-            DeductionsAndNormsCard(container = container)
+            DeductionsAndNormsCard(
+                container = container,
+                expanded = expDeductions,
+                onToggle = { expDeductions = !expDeductions },
+            )
 
             // 5d. Hourly exchange rates auto-sync
-            HourlyRatesSyncCard(container = container)
+            HourlyRatesSyncCard(
+                container = container,
+                expanded = expHourlyRates,
+                onToggle = { expHourlyRates = !expHourlyRates },
+            )
 
             // 5e. Cloud / encrypted folder auto-backup
-            CloudBackupCard(container = container)
+            CloudBackupCard(
+                container = container,
+                expanded = expCloudBackup,
+                onToggle = { expCloudBackup = !expCloudBackup },
+            )
 
             // 5f. Weather forecast on shifts & widget
-            WeatherSettingsCard(container = container)
+            WeatherSettingsCard(
+                container = container,
+                expanded = expWeather,
+                onToggle = { expWeather = !expWeather },
+            )
+
+            // 5g. News & device registration (consent + UUID copy + delete my data)
+            DeviceNewsSettingsCard(
+                container = container,
+                expanded = expNews,
+                onToggle = { expNews = !expNews },
+                onOpenInbox = onOpenNewsInbox,
+            )
 
             // 6. Remote delta updates (GitHub Releases)
-            SettingsCard(
+            CollapsibleSectionCard(
                 icon = Icons.Rounded.SystemUpdate,
                 title = stringResource(R.string.settings_updates_section),
+                expanded = expUpdates,
+                onToggle = { expUpdates = !expUpdates },
+                headerTestTag = "settings_section_updates",
             ) {
                 Text(
                     text = stringResource(
@@ -809,7 +932,50 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            // Subtle Authors footer block outside collapsible categories (7 taps -> Easter egg)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp, bottom = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.about_section_title),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = stringResource(R.string.about_authors_caption),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .clickable {
+                            if (showEasterEgg) return@clickable
+                            val now = android.os.SystemClock.elapsedRealtime()
+                            if (now - lastAuthorTapMs <= 600L) {
+                                authorTapCount += 1
+                            } else {
+                                authorTapCount = 1
+                            }
+                            lastAuthorTapMs = now
+                            if (authorTapCount >= 7) {
+                                authorTapCount = 0
+                                showEasterEgg = true
+                            }
+                        }
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .testTag("settings_authors_caption"),
+                )
+            }
         }
+    }
+
+    if (showEasterEgg) {
+        ACycleEasterEggOverlay(onDismiss = { showEasterEgg = false })
     }
 
     if (isParsingShifter) {
@@ -855,33 +1021,6 @@ fun SettingsScreen(
             message = msg,
             onDismiss = { shifterError = null },
         )
-    }
-}
-
-@Composable
-private fun SettingsCard(
-    icon: ImageVector,
-    title: String,
-    content: @Composable () -> Unit,
-) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            }
-            content()
-        }
     }
 }
 

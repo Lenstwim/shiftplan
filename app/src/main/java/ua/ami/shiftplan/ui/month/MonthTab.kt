@@ -1,6 +1,13 @@
 package ua.ami.shiftplan.ui.month
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -81,12 +88,17 @@ import ua.ami.shiftplan.data.DayDraft
 import ua.ami.shiftplan.data.db.DayEntryEntity
 import ua.ami.shiftplan.data.db.ShiftTypeEntity
 import ua.ami.shiftplan.data.prefs.AppSettings
+import ua.ami.shiftplan.data.prefs.PaydayConfig
+import ua.ami.shiftplan.domain.ExtrasCalculator
 import ua.ami.shiftplan.domain.HolidayCalculator
+import ua.ami.shiftplan.ui.components.MotionTokens
 import ua.ami.shiftplan.ui.components.compactLabel
 import ua.ami.shiftplan.ui.components.contrastTextColor
 import ua.ami.shiftplan.ui.components.drawMonthSilhouetteOutline
 import ua.ami.shiftplan.ui.components.formatHoursCompact
 import ua.ami.shiftplan.ui.components.localizedName
+import ua.ami.shiftplan.ui.components.motionTween
+import ua.ami.shiftplan.ui.components.rememberAnimationsEnabled
 import ua.ami.shiftplan.ui.components.shiftIconVector
 import ua.ami.shiftplan.ui.theme.BrandPrimary
 import ua.ami.shiftplan.ui.theme.BrandTertiary
@@ -114,9 +126,11 @@ fun MonthTab(
     onDisplayedMonthChange: (YearMonth) -> Unit,
     onDayClick: (LocalDate) -> Unit,
     onOpenCalendarSync: () -> Unit,
+    paydayConfig: PaydayConfig = PaydayConfig(),
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val animationsEnabled = rememberAnimationsEnabled()
     val dataState by viewModel.dataState.collectAsStateWithLifecycle()
     val bottomMode by viewModel.bottomMode.collectAsStateWithLifecycle()
     val fillSelection by viewModel.fillSelection.collectAsStateWithLifecycle()
@@ -201,7 +215,10 @@ fun MonthTab(
             IconButton(
                 onClick = {
                     val prev = (pagerState.targetPage - 1).coerceAtLeast(0)
-                    scope.launch { pagerState.animateScrollToPage(prev) }
+                    scope.launch {
+                        if (animationsEnabled) pagerState.animateScrollToPage(prev, animationSpec = motionTween(true, MotionTokens.STANDARD_MS))
+                        else pagerState.scrollToPage(prev)
+                    }
                 },
                 modifier = Modifier.testTag("month_prev_button"),
             ) {
@@ -218,17 +235,35 @@ fun MonthTab(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .clickable(enabled = !isCurrentMonth) {
-                        scope.launch { pagerState.animateScrollToPage(PAGER_CENTER_PAGE) }
+                        scope.launch {
+                            if (animationsEnabled) pagerState.animateScrollToPage(PAGER_CENTER_PAGE, animationSpec = motionTween(true, MotionTokens.STANDARD_MS))
+                            else pagerState.scrollToPage(PAGER_CENTER_PAGE)
+                        }
                     }
                     .padding(horizontal = 8.dp, vertical = 6.dp),
             ) {
-                Text(
-                    text = monthTitle,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp,
-                    color = Color(0xFF111827),
-                )
+                AnimatedContent(
+                    targetState = visibleMonth,
+                    transitionSpec = {
+                        val dir = if (targetState.isAfter(initialState)) 1 else -1
+                        (slideInHorizontally(motionTween(animationsEnabled, MotionTokens.FAST_MS)) { it / 3 * dir } +
+                            fadeIn(motionTween(animationsEnabled, MotionTokens.FAST_MS))) togetherWith
+                            (slideOutHorizontally(motionTween(animationsEnabled, MotionTokens.FAST_MS)) { -it / 3 * dir } +
+                                fadeOut(motionTween(animationsEnabled, MotionTokens.FAST_MS)))
+                    },
+                    label = "month_title_transition",
+                ) { ym ->
+                    val lbl = remember(ym, locale) {
+                        "${ym.month.getDisplayName(TextStyle.FULL_STANDALONE, locale).uppercase(locale)} ${ym.year}"
+                    }
+                    Text(
+                        text = lbl,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.5.sp,
+                        color = Color(0xFF111827),
+                    )
+                }
                 if (!isCurrentMonth) {
                     Surface(
                         color = BrandPrimary.copy(alpha = 0.14f),
@@ -260,7 +295,10 @@ fun MonthTab(
             IconButton(
                 onClick = {
                     val next = (pagerState.targetPage + 1).coerceAtMost(PAGER_TOTAL_PAGES - 1)
-                    scope.launch { pagerState.animateScrollToPage(next) }
+                    scope.launch {
+                        if (animationsEnabled) pagerState.animateScrollToPage(next, animationSpec = motionTween(true, MotionTokens.STANDARD_MS))
+                        else pagerState.scrollToPage(next)
+                    }
                 },
                 modifier = Modifier.testTag("month_next_button"),
             ) {
@@ -270,6 +308,44 @@ fun MonthTab(
                     tint = Color(0xFF1A1D21),
                     modifier = Modifier.size(30.dp),
                 )
+            }
+        }
+
+        // Payday countdown pill (hidden when payday day-of-month is unset)
+        val todayDate = remember { LocalDate.now() }
+        val paydayCountdown = remember(todayDate, paydayConfig, dataState.settings) {
+            ExtrasCalculator.calculateNextPayday(
+                today = todayDate,
+                paydayDay = paydayConfig.dayOfMonth,
+                shiftToPreviousWorkday = paydayConfig.shiftToPrevWorkday,
+                settings = dataState.settings,
+            )
+        }
+        if (paydayCountdown != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color.White)
+                    .padding(horizontal = 12.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Surface(
+                    color = if (paydayCountdown.isToday) BrandPrimary else BrandPrimary.copy(alpha = 0.12f),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.testTag("payday_countdown_chip"),
+                ) {
+                    Text(
+                        text = if (paydayCountdown.isToday) {
+                            stringResource(R.string.payday_today)
+                        } else {
+                            stringResource(R.string.payday_in_days, paydayCountdown.daysRemaining.toInt())
+                        },
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (paydayCountdown.isToday) Color.White else BrandPrimary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                    )
+                }
             }
         }
 
@@ -328,6 +404,7 @@ fun MonthTab(
                     entriesByDate = dataState.entriesByDate,
                     draftChanges = if (bottomMode == MonthBottomMode.EDIT) draftChanges else emptyMap(),
                     settings = dataState.settings,
+                    paydayDate = paydayCountdown?.nextPayday,
                     rangeStart = if (bottomMode == MonthBottomMode.EDIT) rangeStart else null,
                     rangeEnd = if (bottomMode == MonthBottomMode.EDIT) rangeEnd else null,
                     onDateClick = { date ->
@@ -574,6 +651,7 @@ private fun MonthGridPage(
     entriesByDate: Map<Long, DayEntryEntity>,
     draftChanges: Map<Long, DayDraft>,
     settings: AppSettings,
+    paydayDate: LocalDate?,
     rangeStart: LocalDate?,
     rangeEnd: LocalDate?,
     onDateClick: (LocalDate) -> Unit,
@@ -608,6 +686,7 @@ private fun MonthGridPage(
                         val shift = shiftId?.let { shiftMap[it] }
                         val isHoliday = isCurrentMonth && HolidayCalculator.getEnabledHolidaysForDate(date, settings).isNotEmpty()
                         val isToday = date == today
+                        val isPayday = isCurrentMonth && paydayDate != null && date == paydayDate
                         val inRange = rStart != null && rEnd != null && !date.isBefore(rStart) && !date.isAfter(rEnd)
 
                         ShifterDayCell(
@@ -616,6 +695,7 @@ private fun MonthGridPage(
                             shift = if (isCurrentMonth) shift else null,
                             workedHours = if (isCurrentMonth) workedHours?.takeIf { it > 0.0 } else null,
                             isToday = isToday,
+                            isPayday = isPayday,
                             isHoliday = isHoliday,
                             hasReminder = isCurrentMonth && entry?.reminderTimeMinutes != null,
                             hasPhoto = isCurrentMonth && !entry?.photoFileName.isNullOrBlank(),
@@ -651,6 +731,7 @@ private fun ShifterDayCell(
     shift: ShiftTypeEntity?,
     workedHours: Double?,
     isToday: Boolean,
+    isPayday: Boolean,
     isHoliday: Boolean,
     hasReminder: Boolean,
     hasPhoto: Boolean,
@@ -659,15 +740,21 @@ private fun ShifterDayCell(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val bgColor = when {
+    val animationsEnabled = rememberAnimationsEnabled()
+    val targetBgColor = when {
         !isCurrentMonth -> Color.White
         shift != null -> Color(shift.colorHex)
         workedHours != null -> WorkedDayPastel
         else -> Color.White
     }
+    val bgColor by animateColorAsState(
+        targetValue = targetBgColor,
+        animationSpec = motionTween(animationsEnabled, MotionTokens.FAST_MS),
+        label = "day_cell_bg",
+    )
     val contentColor = when {
         !isCurrentMonth -> Color(0xFF9CA3AF).copy(alpha = 0.4f)
-        shift != null -> contrastTextColor(bgColor)
+        shift != null -> contrastTextColor(targetBgColor)
         workedHours != null -> WorkedDayInk
         else -> Color(0xFF374151)
     }
@@ -676,19 +763,66 @@ private fun ShifterDayCell(
     Box(
         modifier = modifier
             .background(bgColor)
-            .border(0.4.dp, Color(0xFFDDE0E4))
+            .border(
+                width = when {
+                    isToday && isCurrentMonth -> 1.8.dp
+                    isPayday && isCurrentMonth -> 1.6.dp
+                    else -> 0.4.dp
+                },
+                color = when {
+                    isToday && isCurrentMonth -> TodayRed
+                    isPayday && isCurrentMonth -> BrandPrimary
+                    else -> Color(0xFFDDE0E4)
+                },
+            )
             .clickable(enabled = isCurrentMonth, onClick = onClick),
     ) {
-        // Day number top-right (bold red on today)
-        Text(
-            text = dayNumber.toString(),
-            fontSize = 11.sp,
-            fontWeight = if (isToday) FontWeight.ExtraBold else FontWeight.Medium,
-            color = if (isToday && isCurrentMonth) TodayRed else contentColor,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 3.dp, end = 4.dp),
-        )
+        // Day number top-right (distinct pill on Today, subtle emerald pill on Payday)
+        if (isToday && isCurrentMonth) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 2.dp, end = 2.dp)
+                    .background(TodayRed, CircleShape)
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
+            ) {
+                Text(
+                    text = dayNumber.toString(),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                )
+            }
+        } else {
+            Text(
+                text = dayNumber.toString(),
+                fontSize = 11.sp,
+                fontWeight = if (isPayday && isCurrentMonth) FontWeight.ExtraBold else FontWeight.Medium,
+                color = if (isPayday && isCurrentMonth) BrandPrimary else contentColor,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 3.dp, end = 4.dp),
+            )
+        }
+
+        // Payday indicator bar at bottom center so Today + Payday both stand out clearly
+        if (isPayday && isCurrentMonth) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 2.dp)
+                    .background(BrandPrimary, RoundedCornerShape(4.dp))
+                    .padding(horizontal = 4.dp, vertical = 0.5.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.payday_cell_badge),
+                    fontSize = 7.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    lineHeight = 8.sp,
+                )
+            }
+        }
 
         // Subtle corner badges top-left (holiday star, bell, photo, bonus +)
         if (isCurrentMonth && (isHoliday || hasReminder || hasPhoto || hasBonus)) {
@@ -782,12 +916,17 @@ private fun ShifterDayCell(
             }
         }
 
-        // Dark charcoal selection scrim for Edit Mode range
-        if (isSelectedInRange) {
+        // Animated charcoal selection scrim for Edit Mode range
+        val scrimColor by animateColorAsState(
+            targetValue = if (isSelectedInRange) EditRangeScrim else Color.Transparent,
+            animationSpec = motionTween(animationsEnabled, MotionTokens.FAST_MS),
+            label = "day_range_scrim",
+        )
+        if (scrimColor.alpha > 0.01f) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(EditRangeScrim),
+                    .background(scrimColor),
             )
         }
     }

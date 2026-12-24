@@ -61,12 +61,17 @@ import ua.ami.shiftplan.data.backup.CloudBackupEntry
 import ua.ami.shiftplan.domain.WeatherCity
 import ua.ami.shiftplan.domain.WeatherRepository
 import ua.ami.shiftplan.platform.HourlySyncScheduler
+import ua.ami.shiftplan.ui.components.CollapsibleSectionCard
 import ua.ami.shiftplan.widget.ShiftPlanWidgetProvider
 import java.util.Date
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun HourlyRatesSyncCard(container: AppContainer) {
+fun HourlyRatesSyncCard(
+    container: AppContainer,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val extras by container.extrasStore.stateFlow.collectAsStateWithLifecycle(initialValue = null)
@@ -74,45 +79,28 @@ fun HourlyRatesSyncCard(container: AppContainer) {
     val thresholds = listOf(0.0, 1.0, 2.0, 3.0, 5.0)
     var syncing by remember { mutableStateOf(false) }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("settings_hourly_rates_card"),
+    CollapsibleSectionCard(
+        icon = Icons.Rounded.CurrencyExchange,
+        title = stringResource(R.string.hourly_rates_title),
+        expanded = expanded,
+        onToggle = onToggle,
+        headerTestTag = "settings_hourly_rates_header",
+        modifier = Modifier.testTag("settings_hourly_rates_card"),
+        trailingAction = {
+            Switch(
+                checked = state.hourlyRatesSyncEnabled,
+                onCheckedChange = { enabled ->
+                    scope.launch {
+                        container.extrasStore.update { it.copy(hourlyRatesSyncEnabled = enabled) }
+                        if (enabled) HourlySyncScheduler.scheduleHourly(context)
+                    }
+                },
+                modifier = Modifier.testTag("hourly_rates_switch"),
+            )
+        },
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.CurrencyExchange,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = stringResource(R.string.hourly_rates_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
-                Switch(
-                    checked = state.hourlyRatesSyncEnabled,
-                    onCheckedChange = { enabled ->
-                        scope.launch {
-                            container.extrasStore.update { it.copy(hourlyRatesSyncEnabled = enabled) }
-                            if (enabled) HourlySyncScheduler.scheduleHourly(context)
-                        }
-                    },
-                    modifier = Modifier.testTag("hourly_rates_switch"),
-                )
-            }
-            Text(
-                text = stringResource(R.string.hourly_rates_desc),
+        Text(
+            text = stringResource(R.string.hourly_rates_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -180,12 +168,15 @@ fun HourlyRatesSyncCard(container: AppContainer) {
                     Text("  " + stringResource(R.string.settings_rates_refresh))
                 }
             }
-        }
     }
 }
 
 @Composable
-fun CloudBackupCard(container: AppContainer) {
+fun CloudBackupCard(
+    container: AppContainer,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val extras by container.extrasStore.stateFlow.collectAsStateWithLifecycle(initialValue = null)
@@ -209,48 +200,31 @@ fun CloudBackupCard(container: AppContainer) {
         }
     }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("settings_cloud_backup_card"),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    imageVector = if (cfg.enabled) Icons.Rounded.CloudDone else Icons.Rounded.CloudUpload,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = stringResource(R.string.cloud_backup_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
-                if (cfg.folderUri.isNotBlank()) {
-                    Switch(
-                        checked = cfg.enabled,
-                        onCheckedChange = { enabled ->
-                            scope.launch {
-                                container.extrasStore.update {
-                                    it.copy(cloudBackup = it.cloudBackup.copy(enabled = enabled))
-                                }
+    CollapsibleSectionCard(
+        icon = if (cfg.enabled) Icons.Rounded.CloudDone else Icons.Rounded.CloudUpload,
+        title = stringResource(R.string.cloud_backup_title),
+        expanded = expanded,
+        onToggle = onToggle,
+        headerTestTag = "settings_cloud_backup_header",
+        modifier = Modifier.testTag("settings_cloud_backup_card"),
+        trailingAction = if (cfg.folderUri.isNotBlank()) {
+            {
+                Switch(
+                    checked = cfg.enabled,
+                    onCheckedChange = { enabled ->
+                        scope.launch {
+                            container.extrasStore.update {
+                                it.copy(cloudBackup = it.cloudBackup.copy(enabled = enabled))
                             }
-                        },
-                        modifier = Modifier.testTag("cloud_backup_switch"),
-                    )
-                }
+                        }
+                    },
+                    modifier = Modifier.testTag("cloud_backup_switch"),
+                )
             }
-            Text(
-                text = stringResource(R.string.cloud_backup_desc),
+        } else null,
+    ) {
+        Text(
+            text = stringResource(R.string.cloud_backup_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -383,7 +357,6 @@ fun CloudBackupCard(container: AppContainer) {
                     }
                 }
             }
-        }
     }
 
     if (showPasswordDialog) {
@@ -549,7 +522,11 @@ fun CloudBackupCard(container: AppContainer) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WeatherSettingsCard(container: AppContainer) {
+fun WeatherSettingsCard(
+    container: AppContainer,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val extras by container.extrasStore.stateFlow.collectAsStateWithLifecycle(initialValue = null)
@@ -558,45 +535,28 @@ fun WeatherSettingsCard(container: AppContainer) {
     var showSearchDialog by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("settings_weather_card"),
+    CollapsibleSectionCard(
+        icon = Icons.Rounded.WbSunny,
+        title = stringResource(R.string.weather_section_title),
+        expanded = expanded,
+        onToggle = onToggle,
+        headerTestTag = "settings_weather_header",
+        modifier = Modifier.testTag("settings_weather_card"),
+        trailingAction = {
+            Switch(
+                checked = w.enabled,
+                onCheckedChange = { enabled ->
+                    scope.launch {
+                        container.extrasStore.update { it.copy(weather = it.weather.copy(enabled = enabled)) }
+                        ShiftPlanWidgetProvider.requestUpdate(context)
+                    }
+                },
+                modifier = Modifier.testTag("weather_enable_switch"),
+            )
+        },
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.WbSunny,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = stringResource(R.string.weather_section_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
-                Switch(
-                    checked = w.enabled,
-                    onCheckedChange = { enabled ->
-                        scope.launch {
-                            container.extrasStore.update { it.copy(weather = it.weather.copy(enabled = enabled)) }
-                            ShiftPlanWidgetProvider.requestUpdate(context)
-                        }
-                    },
-                    modifier = Modifier.testTag("weather_enable_switch"),
-                )
-            }
-            Text(
-                text = stringResource(R.string.weather_section_desc),
+        Text(
+            text = stringResource(R.string.weather_section_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -672,7 +632,6 @@ fun WeatherSettingsCard(container: AppContainer) {
                     }
                 }
             }
-        }
     }
 
     if (showSearchDialog) {

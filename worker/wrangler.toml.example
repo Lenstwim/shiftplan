@@ -1,0 +1,14 @@
+name = "shiftplan"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "shiftplan-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+# Store ADMIN_TOKEN ONLY as a Cloudflare secret (never commit it here):
+#   wrangler secret put ADMIN_TOKEN
+# Optional: set SHARE_TTL_SECONDS in [vars] if you want custom share expiry.
+[vars]
+SHARE_TTL_SECONDS = "604800"

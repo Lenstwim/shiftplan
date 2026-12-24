@@ -2,10 +2,14 @@ package ua.ami.shiftplan.domain
 
 import ua.ami.shiftplan.data.db.DayEntryEntity
 import ua.ami.shiftplan.data.db.ShiftTypeEntity
+import ua.ami.shiftplan.data.prefs.AppSettings
 import ua.ami.shiftplan.data.prefs.DeductionRule
 import ua.ami.shiftplan.data.prefs.PayslipRecord
 import ua.ami.shiftplan.data.prefs.VacationConfig
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 data class DeductionLine(
@@ -38,6 +42,12 @@ data class ReconciliationResult(
     val receivedCzk: Double,
     val totalPaidCzk: Double,
     val diffCzk: Double,
+)
+
+data class PaydayCountdown(
+    val nextPayday: LocalDate,
+    val daysRemaining: Long,
+    val isToday: Boolean,
 )
 
 object ExtrasCalculator {
@@ -140,6 +150,48 @@ object ExtrasCalculator {
             receivedCzk = received,
             totalPaidCzk = totalPaid,
             diffCzk = totalPaid - expectedNetCzk,
+        )
+    }
+
+    /**
+     * Computes the next payday from [today] given a configured day-of-month (1..31).
+     * Clamps to the month's last day when shorter (e.g. 31 in February -> 28/29).
+     * When [shiftToPreviousWorkday] is true, weekend days and enabled holidays move backward.
+     */
+    fun calculateNextPayday(
+        today: LocalDate,
+        paydayDay: Int?,
+        shiftToPreviousWorkday: Boolean,
+        settings: AppSettings = AppSettings(),
+    ): PaydayCountdown? {
+        val day = paydayDay?.takeIf { it in 1..31 } ?: return null
+
+        fun resolveForMonth(ym: YearMonth): LocalDate {
+            var candidate = ym.atDay(minOf(day, ym.lengthOfMonth()))
+            if (shiftToPreviousWorkday) {
+                var guard = 0
+                while (guard < 14) {
+                    val isWeekend = candidate.dayOfWeek == DayOfWeek.SATURDAY ||
+                        candidate.dayOfWeek == DayOfWeek.SUNDAY
+                    val isHoliday = HolidayCalculator.getEnabledHolidaysForDate(candidate, settings).isNotEmpty()
+                    if (!isWeekend && !isHoliday) break
+                    candidate = candidate.minusDays(1)
+                    guard++
+                }
+            }
+            return candidate
+        }
+
+        val currentYm = YearMonth.from(today)
+        var target = resolveForMonth(currentYm)
+        if (target.isBefore(today)) {
+            target = resolveForMonth(currentYm.plusMonths(1))
+        }
+        val days = ChronoUnit.DAYS.between(today, target).coerceAtLeast(0L)
+        return PaydayCountdown(
+            nextPayday = target,
+            daysRemaining = days,
+            isToday = days == 0L,
         )
     }
 }
